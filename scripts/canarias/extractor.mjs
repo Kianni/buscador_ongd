@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { contarPorCategoria, posiblesDuplicados } from '../../lib/informe.mjs';
 import { procesarTelefonos, procesarUrl, SEPARADOR } from '../../lib/contacto.mjs';
+import { crearGeocodificador, RUTA_CACHE } from './geocodificador.mjs';
 
 export const PREFIJO_FUENTE = 'CAN';
 
@@ -95,11 +96,13 @@ function informeInicial(leidos) {
     resumen: {
       leidos, cargados: 0, rechazados: 0, duplicados: 0,
       con_reparaciones: 0, con_avisos: 0,
+      geolocalizadas: 0, sin_geolocalizacion: 0,
     },
     rechazados: [],
     duplicados: [],
     reparados: [],
     avisos: [],
+    geolocalizacion: [],
     posibles_duplicados: [],
     marcadores_sin_dato: {},
     campos_vacios: {},
