@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Builder, By, until } from 'selenium-webdriver';
-import { Options, ServiceBuilder } from 'selenium-webdriver/chrome';
+import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
 const URL_CARTOCIUDAD = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
@@ -47,7 +47,7 @@ async function crearNavegador() {
 
   const binario = [process.env.CHROME_BIN, '/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome']
     .find(ruta => ruta && existe(ruta));
-  if (binario) opciones.setBinary(binario);
+  if (binario) opciones.setChromeBinaryPath(binario);
 
   const controlador = [process.env.CHROMEDRIVER, '/usr/bin/chromedriver']
     .find(ruta => ruta && existe(ruta));
@@ -243,7 +243,9 @@ export async function consultarCartoCiudad(latitud, longitud, fetchFn = fetch) {
 export async function consultarAltitud(latitud, longitud, fetchFn = fetch) {
   const parametros = new URLSearchParams({ latitude: String(latitud), longitude: String(longitud) });
   const datos = await consultarJson(`${URL_ALTITUD}?${parametros}`, fetchFn);
-  const altitud = Number(datos?.elevation?.[0]);
+  const valor = datos?.elevation?.[0];
+  if (valor === null || valor === undefined) return null;
+  const altitud = Number(valor);
   return Number.isFinite(altitud) && altitud >= -500 && altitud <= 9000 ? altitud : null;
 }
 
@@ -274,7 +276,15 @@ export async function crearGeocodificador({
         };
       }
 
-      const consultaSelenium = await buscar(entidad);
+      let consultaSelenium;
+      try {
+        consultaSelenium = await buscar(entidad);
+      } catch (error) {
+        return {
+          estado: 'sin_resultado',
+          motivo: `Error de Selenium: ${error.message}`,
+        };
+      }
       if (!consultaSelenium?.latitud || !consultaSelenium?.longitud) {
         return {
           estado: 'sin_resultado',

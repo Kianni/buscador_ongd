@@ -20,7 +20,7 @@ test('Canarias normaliza marcadores, repara contactos y conserva la primera fila
   assert.equal(entidades[0].direccion, 'Calle Mayor, 10');
   assert.equal(entidades[0].contacto, '928414484');
   assert.equal(entidades[0].url, null);
-  assert.equal(entidades[1].ambito, null);
+  assert.equal(entidades[1].ambito, 'MIGRACION');
   assert.equal(entidades[1].direccion, 'Calle Real, S/n');
   assert.equal(entidades[1].contacto, null);
   assert.equal(entidades[1].url, null);
@@ -30,7 +30,7 @@ test('Canarias normaliza marcadores, repara contactos y conserva la primera fila
   assert.equal(informe.resumen.duplicados, 2);
   assert.deepEqual(informe.duplicados.map(d => d.tipo), ['idéntico', 'conflicto']);
   assert.match(informe.duplicados[1].accion, /Mujer/);
-  assert.ok(informe.avisos.some(a => a.campo === 'area_nombre' && /Varios/.test(a.mensaje)));
+  assert.ok(informe.rechazados.every(r => r.campo !== 'area_nombre'));
   assert.ok(informe.rechazados.some(r => r.id === 'ERE2026CA00003' && /municipio/i.test(r.motivo)));
 });
 
@@ -55,8 +55,8 @@ test('el fichero canario completo se procesa sin red y no filtra el marcador _U'
 
   assert.equal(informe.resumen.leidos, 810);
   assert.equal(informe.resumen.duplicados, 61);
-  assert.equal(informe.resumen.rechazados, 8);
-  assert.equal(entidades.length, 741);
+  assert.equal(informe.resumen.rechazados, 172);
+  assert.equal(entidades.length, 577);
   assert.equal(JSON.stringify(entidades).includes('_U'), false);
   assert.ok(entidades.every(e => !Object.values(e).includes('_U')));
   assert.ok(entidades.every(e => !String(e.contacto).includes('_U') && !String(e.url).includes('_U')));
@@ -88,7 +88,7 @@ test('la API carga Canarias en memoria y deja los datos duraderos intactos', asy
     const resultado = await respuesta.json();
     assert.equal(respuesta.status, 200);
     assert.equal(resultado.resultados[0].estado, 'cargada');
-    assert.equal(resultado.estado.totales.entidades, 741);
+    assert.equal(resultado.estado.totales.entidades, 577);
     assert.equal(resultado.estado.fuentes[0].fuente, 'CAN');
   } finally {
     await new Promise((resolve, reject) => servidor.close(error => error ? reject(error) : resolve()));

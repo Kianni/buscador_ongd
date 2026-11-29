@@ -21,7 +21,11 @@ export const FUENTES = [
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',
     archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26.json',
-    extraer: texto => extraerCAN(texto),
+    extraer: texto => extraerCAN(texto, {
+      // Modo estricto: solo se cargan entidades ya geolocalizadas en caché.
+      // Genera la caché con: node scripts/canarias/extractor.mjs --geocodificar
+      exigirGeolocalizacion: process.env.CAN_EXIGIR_GEOLOCALIZACION === '1',
+    }),
   },
 ];
 

@@ -831,6 +831,7 @@ export async function extraerCV(textoCsv, opciones = {}) {
 
       longitud,
       latitud,
+      altitud: null,
 
       descripcion: limpiar(r.tipo_centro),
 

@@ -14,6 +14,23 @@ const AREA_POR_NOMBRE = Object.freeze({
   'menores y juventud': 'INFANCIA_Y_JUVENTUD',
   mujer: 'MUJER',
   voluntariado: 'VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA',
+  drogodependencia: 'SALUD_Y_ATENCION_SOCIOSANITARIA',
+});
+
+// Equivalencias aprobadas para áreas que no se resuelven por el nombre del área.
+// Proceden del mapeo canario revisado en la rama entrega_1_canarias.
+const AMBITO_POR_SUBAREA = Object.freeze({
+  varios: Object.freeze({
+    'asociaciones culturales deportivas socio-educativas socio-culturales': 'CULTURA_Y_DESARROLLO_COMUNITARIO',
+    'asociaciones de enfermos ongs relacionadas con el area socio-sanitaria organizaciones relacionadas con autoayuda terapias y salud': 'SALUD_Y_ATENCION_SOCIOSANITARIA',
+    'comedores sociales casas hogar comunidades religiosas talleres sociales desarrollo social e insercion social y fomento y empleo': 'INCLUSION_SOCIAL',
+    'asociacion de igualdad lgtbi': 'INCLUSION_SOCIAL',
+    migracion: 'MIGRACION',
+    'asociaciones de vecinos y juveniles': 'CULTURA_Y_DESARROLLO_COMUNITARIO',
+  }),
+  voluntariado: Object.freeze({
+    'servicios sociales': 'SALUD_Y_ATENCION_SOCIOSANITARIA',
+  }),
 });
 
 const PROVINCIAS_CANARIAS = Object.freeze({
@@ -135,8 +152,11 @@ function contarAusencias(filas, informe) {
 }
 
 function areaDe(fila) {
-  const clave = normalizarClave(fila.area_nombre);
-  return clave ? AREA_POR_NOMBRE[clave] ?? null : null;
+  const area = normalizarClave(fila.area_nombre);
+  if (!area) return null;
+  const directo = AREA_POR_NOMBRE[area];
+  if (directo) return directo;
+  return AMBITO_POR_SUBAREA[area]?.[normalizarClave(fila.subarea_nombre)] ?? null;
 }
 
 function municipioYProvincia(fila, numeroFila, informe, reparados, id) {
@@ -217,7 +237,7 @@ function registrarDuplicado(fila, numeroFila, id, primero, informe) {
  * Convierte el JSON del registro canario al esquema común.
  * La primera fila por numero_registro es la entidad canónica; las posteriores se informan como duplicados.
  */
-export async function extraerCAN(contenido) {
+export async function extraerCAN(contenido, opciones = {}) {
   let filas;
   try {
     filas = JSON.parse(String(contenido).replace(/^\uFEFF/, ''));
@@ -228,137 +248,200 @@ export async function extraerCAN(contenido) {
     throw new Error('El archivo JSON de Canarias debe contener una lista no vacía.');
   }
 
-  const informe = informeInicial(filas.length);
-  contarAusencias(filas, informe);
-  const entidades = [];
-  const vistos = new Map();
-  const conAvisos = new Set();
-  const conReparaciones = new Set();
+  const {
+    geocodificar = false,
+    exigirGeolocalizacion = geocodificar,
+    geocodificador: geocodificadorDado = null,
+    rutaCache = RUTA_CACHE,
+  } = opciones;
+  const usarGeocodificador = geocodificar || exigirGeolocalizacion;
+  const geocodificador = geocodificadorDado ?? (usarGeocodificador
+    ? await crearGeocodificador({ rutaCache, soloCache: !geocodificar })
+    : null);
 
-  for (const [indice, fila] of filas.entries()) {
-    const numeroFila = indice + 1;
-    if (!fila || typeof fila !== 'object' || Array.isArray(fila)) {
-      informe.rechazados.push({
-        fila: numeroFila, id: null, campo: null,
-        categoria: 'formato', motivo: 'La fila no es un objeto JSON.',
-      });
-      continue;
+  try {
+    const informe = informeInicial(filas.length);
+    contarAusencias(filas, informe);
+    const entidades = [];
+    const vistos = new Map();
+    const conAvisos = new Set();
+    const conReparaciones = new Set();
+
+    for (const [indice, fila] of filas.entries()) {
+      const numeroFila = indice + 1;
+      if (!fila || typeof fila !== 'object' || Array.isArray(fila)) {
+        informe.rechazados.push({
+          fila: numeroFila, id: null, campo: null,
+          categoria: 'formato', motivo: 'La fila no es un objeto JSON.',
+        });
+        continue;
+      }
+
+      const id = texto(fila.numero_registro);
+      const nombre = texto(fila.denominacion);
+      if (!id) {
+        informe.rechazados.push({
+          fila: numeroFila,
+          id,
+          campo: 'numero_registro',
+          categoria: 'faltante',
+          motivo: 'Falta el número de registro.',
+        });
+        continue;
+      }
+
+      const firma = firmaDe(fila);
+      const primero = vistos.get(id);
+      if (primero) {
+        registrarDuplicado(fila, numeroFila, id, primero, informe);
+        continue;
+      }
+      vistos.set(id, { fila: numeroFila, firma, datos: fila });
+
+      if (!nombre) {
+        informe.rechazados.push({
+          fila: numeroFila, id, campo: 'denominacion',
+          categoria: 'faltante', motivo: 'Falta la denominación.',
+        });
+        continue;
+      }
+
+      const reparados = [];
+      const avisos = [];
+      const localidad = municipioYProvincia(fila, numeroFila, informe, reparados, id);
+      if (!localidad) continue;
+
+      const areaNombre = texto(fila.area_nombre);
+      const ambito = areaDe(fila);
+      if (!ambito) {
+        informe.rechazados.push({
+          fila: numeroFila, id, campo: 'area_nombre',
+          categoria: areaNombre ? 'semantico' : 'faltante',
+          motivo: areaNombre
+            ? `Área sin equivalencia aprobada: "${areaNombre}". La entidad no se carga.`
+            : 'Área no informada. La entidad no se carga.',
+        });
+        continue;
+      }
+
+      const urlBruta = texto(fila.pagina_web);
+      const url = urlBruta ? procesarUrl(urlBruta) : { estado: 'vacio', valor: null };
+      if (url.estado === 'reparado') {
+        reparados.push({
+          fila: numeroFila, id, campo: 'pagina_web', categoria: 'formato',
+          antes: urlBruta, despues: url.valor, motivo: 'URL normalizada.',
+        });
+      } else if (url.estado === 'conservado') {
+        avisos.push({
+          fila: numeroFila, id, campo: 'pagina_web', categoria: 'formato',
+          mensaje: `No se puede validar como URL; se conserva el original "${url.valor}".`,
+        });
+      }
+
+      const contacto = crearContacto(fila, numeroFila, avisos, reparados, id);
+      const subarea = texto(fila.subarea_nombre);
+      const descripcion = [
+        areaNombre && `Área de origen: ${areaNombre}`,
+        subarea && `Subárea de origen: ${subarea}`,
+      ].filter(Boolean).join('. ') || null;
+
+      const entidad = {
+        cod_entidad: `${PREFIJO_FUENTE}:${id}`,
+        nombre,
+        ambito,
+        direccion: crearDireccion(fila),
+        codigo_postal: null,
+        longitud: null,
+        latitud: null,
+        altitud: null,
+        descripcion,
+        contacto,
+        url: url.valor,
+        en_localidad: localidad,
+      };
+
+      if (geocodificador) {
+        const geo = await geocodificador.geocodificar(entidad);
+        informe.geolocalizacion.push({
+          id,
+          consulta: geo.consulta ?? null,
+          estado: geo.estado,
+          motivo: geo.motivo ?? null,
+          candidato: geo.candidato ?? null,
+          desdeCache: Boolean(geo.desdeCache),
+        });
+
+        if (geo.estado !== 'ok') {
+          informe.rechazados.push({
+            fila: numeroFila, id,
+            campo: 'codigo_postal,latitud,longitud,altitud',
+            categoria: geo.motivo?.startsWith('Error de Selenium') ? 'servicio_externo' : 'semantico',
+            motivo: geo.motivo ?? 'No se pudo resolver la geolocalización.',
+          });
+          continue;
+        }
+
+        for (const [campo, valor, motivo] of [
+          ['codigo_postal', geo.codigo_postal, 'Código postal resuelto mediante CartoCiudad a partir de las coordenadas obtenidas por Selenium.'],
+          ['latitud', geo.latitud, 'Coordenadas obtenidas por Selenium en coordenadas-gps.com y verificadas con CartoCiudad.'],
+          ['longitud', geo.longitud, 'Coordenadas obtenidas por Selenium en coordenadas-gps.com y verificadas con CartoCiudad.'],
+          ['altitud', geo.altitud, 'Altitud obtenida de Open-Meteo para las coordenadas verificadas (metros sobre el nivel del mar).'],
+        ]) {
+          entidad[campo] = valor;
+          reparados.push({
+            fila: numeroFila, id, campo, categoria: 'faltante',
+            antes: null, despues: valor, motivo,
+          });
+        }
+      }
+
+      entidades.push(entidad);
+
+      if (reparados.length) {
+        informe.reparados.push(...reparados);
+        conReparaciones.add(id);
+      }
+      if (avisos.length) {
+        informe.avisos.push(...avisos);
+        conAvisos.add(id);
+      }
     }
 
-    const id = texto(fila.numero_registro);
-    const nombre = texto(fila.denominacion);
-    if (!id) {
-      informe.rechazados.push({
-        fila: numeroFila,
-        id,
-        campo: 'numero_registro',
-        categoria: 'faltante',
-        motivo: 'Falta el número de registro.',
-      });
-      continue;
-    }
+    informe.resumen.cargados = entidades.length;
+    informe.resumen.rechazados = informe.rechazados.length;
+    informe.resumen.duplicados = informe.duplicados.length;
+    informe.resumen.con_reparaciones = conReparaciones.size;
+    informe.resumen.con_avisos = conAvisos.size;
+    informe.resumen.geolocalizadas = entidades.filter(e =>
+      e.codigo_postal !== null && e.latitud !== null && e.longitud !== null && e.altitud !== null,
+    ).length;
+    informe.resumen.sin_geolocalizacion = informe.geolocalizacion.filter(g => g.estado !== 'ok').length;
+    informe.sin_dato_en_origen.codigo_postal = entidades.filter(e => !e.codigo_postal).length;
+    informe.sin_dato_en_origen.longitud_latitud = entidades.filter(e => e.latitud === null || e.longitud === null).length;
+    informe.sin_dato_en_origen.altitud = entidades.filter(e => e.altitud === null).length;
+    informe.sin_dato_en_origen.correo_electronico = entidades.length;
 
-    const firma = firmaDe(fila);
-    const primero = vistos.get(id);
-    if (primero) {
-      registrarDuplicado(fila, numeroFila, id, primero, informe);
-      continue;
-    }
-    vistos.set(id, { fila: numeroFila, firma, datos: fila });
-
-    if (!nombre) {
-      informe.rechazados.push({
-        fila: numeroFila, id, campo: 'denominacion',
-        categoria: 'faltante', motivo: 'Falta la denominación.',
-      });
-      continue;
-    }
-
-    const reparados = [];
-    const avisos = [];
-    const localidad = municipioYProvincia(fila, numeroFila, informe, reparados, id);
-    if (!localidad) continue;
-
-    const areaNombre = texto(fila.area_nombre);
-    const ambito = areaDe(fila);
-    if (!ambito) {
-      avisos.push({
-        fila: numeroFila, id, campo: 'area_nombre',
-        categoria: areaNombre ? 'semantico' : 'faltante',
-        mensaje: areaNombre
-          ? `Área sin equivalencia aprobada: "${areaNombre}". ambito = null.`
-          : 'Área no informada. ambito = null.',
-      });
-    }
-
-    const urlBruta = texto(fila.pagina_web);
-    const url = urlBruta ? procesarUrl(urlBruta) : { estado: 'vacio', valor: null };
-    if (url.estado === 'reparado') {
-      reparados.push({
-        fila: numeroFila, id, campo: 'pagina_web', categoria: 'formato',
-        antes: urlBruta, despues: url.valor, motivo: 'URL normalizada.',
-      });
-    } else if (url.estado === 'conservado') {
-      avisos.push({
-        fila: numeroFila, id, campo: 'pagina_web', categoria: 'formato',
-        mensaje: `No se puede validar como URL; se conserva el original "${url.valor}".`,
-      });
-    }
-
-    const contacto = crearContacto(fila, numeroFila, avisos, reparados, id);
-    const subarea = texto(fila.subarea_nombre);
-    const descripcion = [
-      areaNombre && `Área de origen: ${areaNombre}`,
-      subarea && `Subárea de origen: ${subarea}`,
-    ].filter(Boolean).join('. ') || null;
-
-    entidades.push({
-      cod_entidad: `${PREFIJO_FUENTE}:${id}`,
-      nombre,
-      ambito,
-      direccion: crearDireccion(fila),
-      codigo_postal: null,
-      longitud: null,
-      latitud: null,
-      descripcion,
-      contacto,
-      url: url.valor,
-      en_localidad: localidad,
-    });
-
-    if (reparados.length) {
-      informe.reparados.push(...reparados);
-      conReparaciones.add(id);
-    }
-    if (avisos.length) {
-      informe.avisos.push(...avisos);
-      conAvisos.add(id);
-    }
+    posiblesDuplicados(entidades, informe);
+    contarPorCategoria(informe);
+    return { entidades, informe };
+  } finally {
+    if (geocodificador && !geocodificadorDado) await geocodificador.cerrar();
   }
-
-  informe.resumen.cargados = entidades.length;
-  informe.resumen.rechazados = informe.rechazados.length;
-  informe.resumen.duplicados = informe.duplicados.length;
-  informe.resumen.con_reparaciones = conReparaciones.size;
-  informe.resumen.con_avisos = conAvisos.size;
-  informe.sin_dato_en_origen.codigo_postal = entidades.length;
-  informe.sin_dato_en_origen.longitud_latitud = entidades.length;
-  informe.sin_dato_en_origen.correo_electronico = entidades.length;
-
-  posiblesDuplicados(entidades, informe);
-  contarPorCategoria(informe);
-  return { entidades, informe };
 }
 
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
-  const [entrada = 'data/datos-abiertos-csv-segundo-trimestre26.json', destino] = process.argv.slice(2);
+  const argumentos = process.argv.slice(2);
+  const geocodificar = argumentos.includes('--geocodificar');
+  const exigir = geocodificar || argumentos.includes('--exigir-geolocalizacion');
+  const [entrada = 'data/datos-abiertos-csv-segundo-trimestre26.json', destino] =
+    argumentos.filter(arg => !arg.startsWith('--'));
   const directorioSalida = destino ?? fileURLToPath(new URL('./salida/', import.meta.url));
   try {
-    const { entidades, informe } = await extraerCAN(fs.readFileSync(entrada, 'utf8'));
+    const { entidades, informe } = await extraerCAN(fs.readFileSync(entrada, 'utf8'), { geocodificar, exigirGeolocalizacion: exigir });
     fs.mkdirSync(directorioSalida, { recursive: true });
     fs.writeFileSync(path.join(directorioSalida, 'entidades_CAN.json'), JSON.stringify(entidades, null, 2));
     fs.writeFileSync(path.join(directorioSalida, 'entidades_CAN.informe.json'), JSON.stringify(informe, null, 2));
-    console.log(`Leídas ${informe.resumen.leidos}; cargadas ${informe.resumen.cargados}; rechazadas ${informe.resumen.rechazados}; duplicadas ${informe.resumen.duplicados}.`);
+    console.log(`Leídas ${informe.resumen.leidos}; cargadas ${informe.resumen.cargados}; rechazadas ${informe.resumen.rechazados}; duplicadas ${informe.resumen.duplicados}; geolocalizadas ${informe.resumen.geolocalizadas}.`);
   } catch (error) {
     console.error(`Error: ${error.message}`);
     process.exitCode = 1;
