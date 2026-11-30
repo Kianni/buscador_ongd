@@ -36,6 +36,7 @@ Botones: «Cargar» (cada fuente solo una vez; una segunda carga se rechaza) y �
 | Extractor Cataluña + mapping | `scripts/catalunya/extractor.js` |
 | Extractor Comunitat Valenciana + mapping | `scripts/valenciana/extractor.mjs`, `scripts/valenciana/README.md` |
 | Extractor Canarias + mapping | `scripts/canarias/extractor.mjs`, `scripts/canarias/README.md` |
+| Geolocalización de Canarias (Selenium + CartoCiudad + altitud) | `scripts/canarias/geocodificador.mjs` |
 | Validación antes de guardar | `api/validar.mjs` |
 | API (`/api/fuentes`, `/api/carga`, `/api/almacen`) | `api/server.mjs`, `api/README.md` |
 | Esquema de la base de datos | `db/schema.sql` |
@@ -55,7 +56,19 @@ node scripts/canarias/extractor.mjs
 node scripts/exportar-entrega.mjs CAN
 ```
 
-Los archivos se escriben en `entrega1/`. En Canarias, las áreas repetidas por número de registro se informan como duplicados y se conserva la primera fila.
+Para rellenar el código postal, la latitud, la longitud y la altitud de Canarias, ejecuta primero:
+
+```bash
+node scripts/canarias/extractor.mjs --geocodificar
+```
+
+Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia con
+CartoCiudad y obtiene la altitud de Open-Meteo. Guarda los resultados en
+`scripts/canarias/cache_geolocalizacion.json` (ignorado por git) para no repetir búsquedas. Las entidades
+que no se resuelven quedan en `informe.rechazados` y no se cargan. Para que la API solo acepte entidades
+ya geolocalizadas, define `CAN_EXIGIR_GEOLOCALIZACION=1` en `.env`.
+
+Los archivos se escriben en `entrega1/`. En Canarias, las filas se agrupan por número de registro y se elige la primera con un ámbito aprobado. Las alternativas de actividad se informan como avisos; solo las filas idénticas o con diferencias ajenas al ámbito se informan como duplicados o conflictos.
 
 ## Pruebas
 

@@ -20,6 +20,7 @@ export function problemasDeEntidad(e, prefijo) {
   if (e.longitud != null && !(typeof e.longitud === 'number' && e.longitud >= -180 && e.longitud <= 180)) p.push('longitud fuera de rango.');
   if (e.latitud != null && !(typeof e.latitud === 'number' && e.latitud >= -90 && e.latitud <= 90)) p.push('latitud fuera de rango.');
   if ((e.longitud == null) !== (e.latitud == null)) p.push('longitud y latitud deben ir juntas.');
+  if (e.altitud != null && !(typeof e.altitud === 'number' && e.altitud >= -500 && e.altitud <= 9000)) p.push('altitud fuera de rango.');
   const l = e.en_localidad;
   if (!l || !texto(l.codigo) || !texto(l.nombre)) p.push('en_localidad requiere codigo y nombre.');
   const pr = l?.en_provincia;
