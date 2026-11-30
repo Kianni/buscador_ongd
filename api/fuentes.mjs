@@ -21,7 +21,7 @@ export const FUENTES = [
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',
     archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26.json',
-    extraer: texto => extraerCAN(texto),
+    extraer: async texto => extraerCAN(texto),
   },
 ];
 
