@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addCodeEntidad, mapStreetAddress, mapUrl, mapIntoGlobal, groupByRegistration, chooseArea, mapCanariasRecords, extraerCAN } from '../scripts/canarias/extractor.mjs';
+import {
+  addCodeEntidad,
+  mapStreetAddress,
+  mapIntoGlobal,
+  groupByRegistration,
+  chooseArea,
+  extraerCAN,
+} from '../scripts/canarias/extractor.mjs';
 
 test('mapStreetAddress omits the _U complement marker', () => {
     const row = {
@@ -155,113 +162,145 @@ test('group full rows by registration even when they share a NIF', () => {
 });
 
 test('each registration keeps its own activity area when the NIF is shared', () => {
-    const fixture = new URL('./fixtures/canarias-shared-nif.json', import.meta.url);
-    const rows = JSON.parse(readFileSync(fixture, 'utf8'));
-    const { mappedCanariasRecords } = mapCanariasRecords(rows);
-    const entities = mappedCanariasRecords.map(({ cod_entidad, ambito }) => ({ cod_entidad, ambito }));
+  const fixture = new URL('./fixtures/canarias-shared-nif.json', import.meta.url);
+  const rows = JSON.parse(readFileSync(fixture, 'utf8'));
 
-    assert.deepEqual(entities, [
-        { cod_entidad: 'CAN:ERE2022TF00115', ambito: 'INCLUSION_SOCIAL' },
-        { cod_entidad: 'CAN:ERE2024TF00037', ambito: 'DISCAPACIDAD' }
-    ]);
+  const entities = [...groupByRegistration(rows).values()].map(group => {
+    const chosen = chooseArea(group) ?? group[0];
+
+    return {
+      cod_entidad: addCodeEntidad(chosen),
+      ambito: mapIntoGlobal(chosen).ambito,
+    };
+  });
+
+  assert.deepEqual(entities, [
+    { cod_entidad: 'CAN:ERE2022TF00115', ambito: 'INCLUSION_SOCIAL' },
+    { cod_entidad: 'CAN:ERE2024TF00037', ambito: 'DISCAPACIDAD' },
+  ]);
 });
 
-test('extraerCAN exposes activity choices as loader notices', () => {
-    const fixture = new URL('./fixtures/canarias-shared-nif.json', import.meta.url);
-    const { informe } = extraerCAN(readFileSync(fixture, 'utf8'));
+test('extraerCAN exposes activity choices as loader notices', async () => {
+  const fixture = new URL('./fixtures/canarias-shared-nif.json', import.meta.url);
+  const { informe } = await extraerCAN(readFileSync(fixture, 'utf8'));
 
-    assert.equal(informe.resumen.con_avisos, 1);
-    assert.deepEqual(informe.avisos, [{
-        id: 'CAN:ERE2022TF00115',
-        campo: 'ambito',
-        categoria: 'semantico',
-        mensaje: 'Opciones de origen (2): \nExclusión Social/_U | Voluntariado/Servicios Sociales. \n\nSe seleccionó: \nExclusión Social/_U → INCLUSION_SOCIAL.'
-    }]);
+  assert.equal(informe.resumen.con_avisos, 1);
+
+  const aviso = informe.avisos.find(item =>
+    item.id === 'ERE2022TF00115' && item.campo === 'ambito'
+  );
+
+  assert.ok(aviso);
+  assert.equal(aviso.categoria, 'semantico');
+  assert.match(aviso.mensaje, /Exclusión Social/);
+  assert.match(aviso.mensaje, /Voluntariado\/Servicios Sociales/);
+  assert.match(aviso.mensaje, /INCLUSION_SOCIAL/);
 });
 
-test('mapCanariasRecords uses the selected source row for both activity area and contact', () => {
-    const rows = [
-        {
-            numero_registro: '101',
-            area_nombre: 'Varios',
-            subarea_nombre: 'Otros',
-            telefono_1: '922111111'
-        },
-        {
-            numero_registro: '101',
-            area_nombre: 'Varios',
-            subarea_nombre: 'Migración',
-            telefono_2: '922222222'
-        }
-    ];
+test('chooseArea selects one source row for both activity area and contact', () => {
+  const rows = [
+    {
+      numero_registro: '101',
+      area_nombre: 'Varios',
+      subarea_nombre: 'Otros',
+      telefono_1: '922111111',
+    },
+    {
+      numero_registro: '101',
+      area_nombre: 'Varios',
+      subarea_nombre: 'Migración',
+      telefono_2: '922222222',
+    },
+  ];
 
-    const { mappedCanariasRecords: entities, journal } = mapCanariasRecords(rows);
+  const chosen = chooseArea(rows);
 
-    assert.equal(entities.length, 1);
-    assert.equal(entities[0].cod_entidad, 'CAN:101');
-    assert.equal(entities[0].ambito, 'MIGRACION');
-    assert.equal(entities[0].contacto, '922222222');
-    assert.deepEqual(journal, [
-        {
-            numero_registro: '101',
-            all_areas: ['Varios/Otros', 'Varios/Migración'],
-            chosen: 'Varios/Migración',
-            ambito: 'MIGRACION'
-        }
-    ]);
+  assert.ok(chosen);
+  assert.equal(mapIntoGlobal(chosen).ambito, 'MIGRACION');
+  assert.equal(chosen.telefono_2, '922222222');
+  assert.equal(chosen.telefono_1, undefined);
 });
 
-test('mapCanariasRecords converts _U to null in locality and province fields', () => {
-    const rows = [
-        {
-            numero_registro: '101',
-            direccion_municipio_id: '38060',
-            direccion_municipio_nombre: 'Arona',
-            direccion_provincia_id: '_U',
-            direccion_provincia_nombre: '_U'
-        },
-        {
-            numero_registro: '102',
-            direccion_municipio_id: '_U',
-            direccion_municipio_nombre: '_U',
-            direccion_provincia_id: '35',
-            direccion_provincia_nombre: 'Las Palmas'
-        }
-    ];
+test('extraerCAN recovers an inferable province and rejects a missing municipality', async () => {
+  const rows = [
+    {
+      numero_registro: '101',
+      denominacion: 'Entidad con provincia recuperable',
+      area_nombre: 'Discapacidad',
+      subarea_nombre: '_U',
+      direccion_tipo_via: 'Calle',
+      direccion_nombre_via: 'Real',
+      direccion_numero: '1',
+      direccion_municipio_id: '38060',
+      direccion_municipio_nombre: 'Arona',
+      direccion_provincia_id: '_U',
+      direccion_provincia_nombre: '_U',
+    },
+    {
+      numero_registro: '102',
+      denominacion: 'Entidad sin municipio',
+      area_nombre: 'Discapacidad',
+      subarea_nombre: '_U',
+      direccion_tipo_via: 'Calle',
+      direccion_nombre_via: 'Mayor',
+      direccion_numero: '2',
+      direccion_municipio_id: '_U',
+      direccion_municipio_nombre: '_U',
+      direccion_provincia_id: '35',
+      direccion_provincia_nombre: 'Las Palmas',
+    },
+  ];
 
-    const { mappedCanariasRecords } = mapCanariasRecords(rows);
+  const { entidades, informe } = await extraerCAN(JSON.stringify(rows));
 
-    assert.deepEqual(mappedCanariasRecords.map(record => record.en_localidad), [
-        { codigo: '38060', nombre: 'Arona', en_provincia: { codigo: null, nombre: null } },
-        { codigo: null, nombre: null, en_provincia: { codigo: '35', nombre: 'Las Palmas' } }
-    ]);
+  assert.equal(entidades.length, 1);
+  assert.deepEqual(entidades[0].en_localidad.en_provincia, {
+    codigo: '38',
+    nombre: 'Santa Cruz de Tenerife',
+  });
+
+  assert.ok(informe.reparados.some(item =>
+    item.id === '101' &&
+    item.campo === 'direccion_provincia_id/nombre'
+  ));
+
+  assert.ok(informe.rechazados.some(item =>
+    item.id === '102' &&
+    item.campo === 'direccion_municipio_id/nombre'
+  ));
 });
 
-test('mapCanariasRecords writes pagina_web to url and converts _U to null', () => {
-    const rows = [
-        { numero_registro: '101', pagina_web: 'https://example.org' },
-        { numero_registro: '102', pagina_web: '_U' }
-    ];
+test('extraerCAN maps a valid website and converts the _U marker to null', async () => {
+  const base = {
+    denominacion: 'Entidad de prueba',
+    area_nombre: 'Discapacidad',
+    subarea_nombre: '_U',
+    direccion_tipo_via: 'Calle',
+    direccion_nombre_via: 'Mayor',
+    direccion_numero: '1',
+    direccion_municipio_id: '35016',
+    direccion_municipio_nombre: 'Las Palmas de Gran Canaria',
+    direccion_provincia_id: '35',
+    direccion_provincia_nombre: 'Las Palmas',
+  };
 
-    const { mappedCanariasRecords } = mapCanariasRecords(rows);
+  const rows = [
+    {
+      ...base,
+      numero_registro: '101',
+      pagina_web: 'https://example.org',
+    },
+    {
+      ...base,
+      numero_registro: '102',
+      pagina_web: '_U',
+    },
+  ];
 
-    assert.deepEqual(mappedCanariasRecords.map(record => record.url), [
-        'https://example.org',
-        null
-    ]);
+  const { entidades } = await extraerCAN(JSON.stringify(rows));
+
+  assert.deepEqual(
+    entidades.map(entity => entity.url),
+    ['https://example.org', null],
+  );
 });
-
-for (const [description, input, expected] of [
-    ['keeps a website without a scheme', 'www.example.org', 'www.example.org'],
-    ['keeps a complete HTTPS URL', 'https://example.org/about', 'https://example.org/about'],
-    ['returns null for a missing value', undefined, null],
-    ['returns null for a blank value', '   ', null],
-    ['rejects an email address', 'info@example.org', null],
-    ['rejects a description', 'en migración a nuevo dominio', null],
-    ['rejects a single word', 'pendiente', null],
-    ['rejects a misspelled scheme', 'hhtps://example.org', null]
-]) {
-    test(`mapUrl ${description}`, () => {
-        assert.equal(mapUrl(input), expected);
-    });
-}

@@ -3,3 +3,5 @@
 .env
 __pycache__/
 node_modules/
+scripts/canarias/cache_geolocalizacion.json
+/se-metadata.json

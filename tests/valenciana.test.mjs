@@ -10,7 +10,7 @@ const porCodigo = codigo => entidades.find(e => e.cod_entidad === codigo);
 
 test('el formato de salida sigue el diagrama Entidad -> Localidad -> Provincia', () => {
   const e = porCodigo('CV:1491');
-  assert.deepEqual(Object.keys(e), ['cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal', 'longitud', 'latitud', 'descripcion', 'contacto', 'url', 'en_localidad']);
+  assert.deepEqual(Object.keys(e), ['cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal', 'longitud', 'latitud', 'altitud', 'descripcion', 'contacto', 'url', 'en_localidad']);
   assert.deepEqual(e.en_localidad, { codigo: '46250', nombre: 'València', en_provincia: { codigo: '46', nombre: 'València/Valencia' } });
   assert.equal(e.ambito, 'INCLUSION_SOCIAL');
 });
