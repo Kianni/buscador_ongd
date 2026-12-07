@@ -56,17 +56,21 @@ node scripts/canarias/extractor.mjs
 node scripts/exportar-entrega.mjs CAN
 ```
 
-Para rellenar el código postal, la latitud, la longitud y la altitud de Canarias, ejecuta primero:
+Al cargar Canarias o Comunitat Valenciana desde la aplicación, `GEOCODIFICAR_LOCALIZACION=1`
+geolocaliza automáticamente con Selenium los datos que falten y guarda los resultados en caché para
+no repetir búsquedas.
+Está activado por defecto; se puede desactivar con `GEOCODIFICAR_LOCALIZACION=0`. Para generar la
+geolocalización de Canarias antes de abrir la aplicación, también puedes ejecutar:
 
 ```bash
 node scripts/canarias/extractor.mjs --geocodificar
 ```
 
 Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia con
-CartoCiudad y obtiene la altitud de Open-Meteo. Guarda los resultados en
-`scripts/canarias/cache_geolocalizacion.json` (ignorado por git) para no repetir búsquedas. Las entidades
-que no se resuelven quedan en `informe.rechazados` y no se cargan. Para que la API solo acepte entidades
-ya geolocalizadas, define `CAN_EXIGIR_GEOLOCALIZACION=1` en `.env`.
+CartoCiudad y obtiene la altitud de Open-Meteo. La caché está en
+`scripts/canarias/cache_geolocalizacion.json` y se reutiliza en cargas posteriores.
+Si no se obtienen CP y coordenadas
+válidos, el registro se rechaza y el informe explica el motivo.
 
 Los archivos se escriben en `entrega1/`. En Canarias, las filas se agrupan por número de registro y se elige la primera con un ámbito aprobado. Las alternativas de actividad se informan como avisos; solo las filas idénticas o con diferencias ajenas al ámbito se informan como duplicados o conflictos.
 

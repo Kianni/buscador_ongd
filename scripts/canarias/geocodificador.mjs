@@ -1,12 +1,11 @@
-// Geolocalización de entidades canarias: Selenium para lat/lon, CartoCiudad para CP y
-// Open-Meteo para altitud. Las tres fuentes se pueden sustituir en las pruebas.
+// Geolocalización de entidades: Selenium (coordenadas-gps.com) para lat/lon y CP,
+// y Open-Meteo para altitud. Las fuentes se pueden sustituir en las pruebas.
+import { Builder, By, until } from 'selenium-webdriver';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { Builder, By, until } from 'selenium-webdriver';
 import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
-const URL_CARTOCIUDAD = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
 const URL_ALTITUD = 'https://api.open-meteo.com/v1/elevation';
 
 export const RUTA_CACHE = fileURLToPath(new URL('./cache_geolocalizacion.json', import.meta.url));
@@ -20,18 +19,27 @@ const normalizar = texto => String(texto ?? '')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-/** Compara el municipio esperado con el devuelto por CartoCiudad, tolerando artículos y paréntesis. */
+/** Compara dos nombres de municipio, tolerando artículos y paréntesis. */
 export function mismoMunicipio(esperado, obtenido) {
-  const a = new Set(normalizar(esperado).split(' ').filter(Boolean));
-  const b = new Set(normalizar(obtenido).split(' ').filter(Boolean));
+  const claveEsperada = normalizar(esperado);
+  const claveObtenida = normalizar(obtenido);
+  // Tolerancia entre el nombre oficial de La Laguna y su nombre corto en el registro canario.
+  if (new Set(['laguna', 'cristobal laguna']).has(claveEsperada) &&
+    new Set(['laguna', 'cristobal laguna']).has(claveObtenida)) return true;
+  const a = new Set(claveEsperada.split(' ').filter(Boolean));
+  const b = new Set(claveObtenida.split(' ').filter(Boolean));
   return a.size > 0 && b.size > 0 && a.size === b.size && [...a].every(t => b.has(t));
 }
 
-/** Acepta solo coordenadas finitas dentro del archipiélago canario. */
+/** Acepta coordenadas finitas dentro de Canarias. */
 export function coordenadasValidas(latitud, longitud) {
   return Number.isFinite(latitud) && Number.isFinite(longitud) &&
     latitud >= 27.5 && latitud <= 29.5 && longitud >= -18.5 && longitud <= -13;
 }
+
+export const coordenadasValidasEspana = (latitud, longitud) =>
+  Number.isFinite(latitud) && Number.isFinite(longitud) &&
+  latitud >= 27 && latitud <= 45 && longitud >= -19 && longitud <= 5;
 
 function existe(ruta) {
   try { return fs.existsSync(ruta); } catch { return false; }
@@ -105,9 +113,10 @@ const BOTON_COORDENADAS = By.xpath(
   "//button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]|" +
   "//input[@type='submit' and contains(translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]",
 );
+const BOTON_DIRECCION = By.css('button[onclick="codeLatLng(1)"]');
 
 /** Crea un buscador Selenium reutilizable. `buscar(entidad)` devuelve coords o null. */
-export async function crearBuscadorCoordenadas() {
+export async function crearBuscadorCoordenadas({ validar = coordenadasValidas } = {}) {
   let driver = null;
 
   async function buscarUnaVez(entidad) {
@@ -166,10 +175,50 @@ export async function crearBuscadorCoordenadas() {
 
     return {
       consulta,
-      latitud: coordenadasValidas(latitud, longitud) ? latitud : null,
-      longitud: coordenadasValidas(latitud, longitud) ? longitud : null,
+      latitud: validar(latitud, longitud) ? latitud : null,
+      longitud: validar(latitud, longitud) ? longitud : null,
       motivo: valores.err ? `El portal respondió: ${valores.err}` : null,
     };
+  }
+
+  async function buscarCodigoPostal(latitud, longitud, _municipio, provinciaCodigo) {
+    if (!driver) driver = await crearNavegador();
+    await prepararPagina(driver);
+    await driver.executeScript((lat, lon) => {
+      window.__geoAlert = null;
+      const direccion = document.getElementById('address');
+      if (direccion) direccion.value = '';
+      const geoAddr = document.getElementById('geocodedAddress');
+      if (geoAddr) geoAddr.textContent = '';
+      const campoLat = document.getElementById('latitude');
+      const campoLon = document.getElementById('longitude');
+      if (campoLat) campoLat.value = String(lat);
+      if (campoLon) campoLon.value = String(lon);
+    }, latitud, longitud);
+    const boton = await driver.wait(until.elementLocated(BOTON_DIRECCION), 10000);
+    await driver.executeScript(
+      'arguments[0].scrollIntoView({ block: "center" }); arguments[0].click();',
+      boton,
+    );
+    try {
+      await driver.wait(async () => {
+        const estado = await driver.executeScript(() => ({
+          addr: document.getElementById('address')?.value ?? '',
+          geo: document.getElementById('geocodedAddress')?.textContent ?? '',
+          err: window.__geoAlert,
+        }));
+        return Boolean(estado.err) || estado.addr.trim() !== '' || estado.geo.trim() !== '';
+      }, 8000);
+    } catch {
+      return null;
+    }
+    const texto = await driver.executeScript(() => [
+      document.getElementById('address')?.value ?? '',
+      document.getElementById('geocodedAddress')?.textContent ?? '',
+    ].join(' '));
+    const cpCandidatos = [...new Set(texto.match(/\b\d{5}\b/g) ?? [])];
+    const provincia = String(provinciaCodigo ?? '');
+    return cpCandidatos.find(valor => !provincia || valor.slice(0, 2) === provincia) ?? null;
   }
 
   return {
@@ -196,7 +245,23 @@ export async function crearBuscadorCoordenadas() {
         driver = null;
       }
     },
+    async buscarCodigoPostal(latitud, longitud, municipio, provinciaCodigo) {
+      try {
+        return await buscarCodigoPostal(latitud, longitud, municipio, provinciaCodigo);
+      } catch {
+        return null;
+      }
+    },
   };
+}
+
+async function consultarJson(url, fetchFn) {
+  const respuesta = await fetchFn(url, {
+    signal: AbortSignal.timeout(10000),
+    headers: { Accept: 'application/json' },
+  });
+  if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+  return respuesta.json();
 }
 
 function leerCache(ruta) {
@@ -218,28 +283,6 @@ function guardarCache(ruta, cache) {
   }
 }
 
-async function consultarJson(url, fetchFn) {
-  const respuesta = await fetchFn(url, {
-    signal: AbortSignal.timeout(10000),
-    headers: { Accept: 'application/json' },
-  });
-  if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-  return respuesta.json();
-}
-
-export async function consultarCartoCiudad(latitud, longitud, fetchFn = fetch) {
-  const parametros = new URLSearchParams({ lat: String(latitud), lon: String(longitud) });
-  const datos = await consultarJson(`${URL_CARTOCIUDAD}?${parametros}`, fetchFn);
-  return {
-    codigo_postal: /^\d{5}$/.test(String(datos.postalCode ?? '')) ? String(datos.postalCode) : null,
-    provincia_codigo: String(datos.provinceCode ?? ''),
-    provincia_nombre: String(datos.province ?? ''),
-    municipio: String(datos.muni ?? datos.poblacion ?? ''),
-    direccion: String(datos.address ?? ''),
-    numero: String(datos.portalNumber ?? ''),
-  };
-}
-
 export async function consultarAltitud(latitud, longitud, fetchFn = fetch) {
   const parametros = new URLSearchParams({ latitude: String(latitud), longitude: String(longitud) });
   const datos = await consultarJson(`${URL_ALTITUD}?${parametros}`, fetchFn);
@@ -255,19 +298,45 @@ export async function consultarAltitud(latitud, longitud, fetchFn = fetch) {
  */
 export async function crearGeocodificador({
   buscarCoordenadas = null,
+  buscarCodigoPostal = null,
   fetchFn = fetch,
   rutaCache = RUTA_CACHE,
   soloCache = false,
+  territorio = 'CAN',
 } = {}) {
-  const buscadorPropio = !buscarCoordenadas && !soloCache;
-  const buscador = buscadorPropio ? await crearBuscadorCoordenadas() : null;
+  const buscadorPropio = (!buscarCoordenadas || !buscarCodigoPostal) && !soloCache;
+  const validar = territorio === 'CAN' ? coordenadasValidas : coordenadasValidasEspana;
+  const buscador = buscadorPropio ? await crearBuscadorCoordenadas({ validar }) : null;
   const buscar = buscarCoordenadas ?? (entidad => buscador.buscar(entidad));
+  const buscarCp = buscarCodigoPostal ?? ((...args) => buscador.buscarCodigoPostal(...args));
   const cache = leerCache(rutaCache);
 
   return {
     async geocodificar(entidad) {
       const id = entidad.cod_entidad;
-      if (cache[id]) return { estado: 'ok', ...cache[id], desdeCache: true };
+      if (cache[id]) {
+        const guardado = { estado: 'ok', ...cache[id], desdeCache: true };
+        if (!guardado.codigo_postal && guardado.latitud != null && guardado.longitud != null && !soloCache) {
+          try {
+            const provinciaEsperada = String(entidad.en_localidad?.en_provincia?.codigo ?? '');
+            const cp = await buscarCp(
+              guardado.latitud,
+              guardado.longitud,
+              entidad.en_localidad?.nombre,
+              provinciaEsperada,
+            );
+            if (cp) {
+              guardado.codigo_postal = cp;
+              guardado.motivo = null;
+              const { desdeCache, ...paraGuardar } = guardado;
+              cache[id] = paraGuardar;
+            }
+          } catch {
+            // Conserva los datos cacheados si falla la búsqueda del CP.
+          }
+        }
+        return guardado;
+      }
 
       if (soloCache) {
         return {
@@ -294,44 +363,43 @@ export async function crearGeocodificador({
       }
 
       const { latitud, longitud, consulta } = consultaSelenium;
-      let candidato;
-      try {
-        candidato = await consultarCartoCiudad(latitud, longitud, fetchFn);
-      } catch (error) {
-        return { estado: 'sin_resultado', consulta, motivo: `Error consultando CartoCiudad: ${error.message}` };
-      }
-
       const provinciaEsperada = String(entidad.en_localidad?.en_provincia?.codigo ?? '');
-      if (candidato.provincia_codigo !== provinciaEsperada) {
-        return {
-          estado: 'sin_resultado', consulta, candidato,
-          motivo: `CartoCiudad devuelve la provincia "${candidato.provincia_nombre || candidato.provincia_codigo || 'desconocida'}" (${candidato.provincia_codigo || 'sin código'}) pero se esperaba "${provinciaEsperada}".`,
-        };
+      const incidencias = [];
+
+      let codigoPostal = null;
+      try {
+        codigoPostal = await buscarCp(
+          latitud,
+          longitud,
+          entidad.en_localidad?.nombre,
+          provinciaEsperada,
+        );
+      } catch (error) {
+        incidencias.push(`Error consultando el CP con Selenium: ${error.message}`);
       }
-      if (!mismoMunicipio(entidad.en_localidad?.nombre, candidato.municipio)) {
-        return {
-          estado: 'sin_resultado', consulta, candidato,
-          motivo: `CartoCiudad devuelve el municipio "${candidato.municipio}" pero se esperaba "${entidad.en_localidad?.nombre}".`,
-        };
-      }
-      if (!candidato.codigo_postal) {
-        return { estado: 'sin_resultado', consulta, candidato, motivo: 'CartoCiudad no devolvió un código postal válido.' };
+      if (!codigoPostal) {
+        incidencias.push('Selenium no devolvió un código postal válido para la provincia esperada.');
       }
 
-      let altitud;
+      let altitud = null;
       try {
         altitud = await consultarAltitud(latitud, longitud, fetchFn);
       } catch (error) {
-        return { estado: 'sin_resultado', consulta, candidato, motivo: `Error consultando la altitud: ${error.message}` };
+        incidencias.push(`Error consultando la altitud: ${error.message}`);
       }
       if (altitud === null) {
-        return { estado: 'sin_resultado', consulta, candidato, motivo: 'No se pudo obtener una altitud válida.' };
+        incidencias.push('No se pudo obtener una altitud válida.');
       }
 
       const resultado = {
-        estado: 'ok', consulta, candidato,
-        codigo_postal: candidato.codigo_postal,
-        latitud, longitud, altitud,
+        estado: 'ok',
+        consulta,
+        candidato: null,
+        codigo_postal: codigoPostal ?? null,
+        latitud,
+        longitud,
+        altitud,
+        motivo: incidencias.length ? incidencias.join(' ') : null,
       };
       cache[id] = resultado;
       return resultado;

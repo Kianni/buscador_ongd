@@ -14,10 +14,10 @@
 //   - Se informa de los registros erróneos (rechazados).
 //   - Se reparan los datos cuando es posible.
 //   - Se informa de los datos que no se pueden obtener de servicios externos.
-//   - Los fallos de CartoCiudad no provocan el rechazo de registros.
+//   - Los fallos de Selenium no provocan el rechazo de registros.
 //
 // Código postal:
-//   Se obtiene mediante geocodificación inversa de CartoCiudad (IGN/CNIG).
+//   Se obtiene mediante geocodificación inversa con Selenium en coordenadas-gps.com.
 //   Las coordenadas UTM EPSG:25830 se convierten a WGS84 EPSG:4326.
 //   El código INE identifica el municipio, no el código postal.
 
@@ -33,6 +33,11 @@ import {
   contarPorCategoria,
   posiblesDuplicados
 } from '../../lib/informe.mjs';
+import {
+  crearBuscadorCoordenadas,
+  coordenadasValidasEspana,
+  crearGeocodificador,
+} from '../canarias/geocodificador.mjs';
 
 export const PREFIJO_FUENTE = 'CV';
 
@@ -279,79 +284,53 @@ const utmValido = (x, y) =>
   y <= UTM_MAX_Y;
 
 // ---------------------------------------------------------------------------
-// Código postal: geocodificación inversa mediante CartoCiudad
+// Código postal: geocodificación inversa mediante Selenium (coordenadas-gps.com)
 // ---------------------------------------------------------------------------
 
-const URL_CARTOCIUDAD =
-  'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
-
-// Caché en memoria para evitar consultas repetidas.
-// Se redondean las coordenadas a cinco decimales.
+// Caché en memoria para evitar consultas repetidas durante una ejecución.
 const cacheCodigosPostales = new Map();
 
 /**
- * Obtiene el código postal a partir de coordenadas geográficas.
+ * Obtiene el código postal a partir de coordenadas geográficas usando Selenium.
  *
  * @param {number} latitud Latitud WGS84.
  * @param {number} longitud Longitud WGS84.
+ * @param {string} [provinciaCodigo] Código INE de provincia (2 dígitos).
+ * @param {object} [buscador] Instancia reutilizable de crearBuscadorCoordenadas.
  * @returns {Promise<string|null>}
  */
-export async function obtenerCodigoPostal(latitud, longitud) {
-  const claveCoordenadas =
-    `${latitud.toFixed(5)},${longitud.toFixed(5)}`;
-
+export async function obtenerCodigoPostal(
+  latitud,
+  longitud,
+  provinciaCodigo = '',
+  buscador = null,
+) {
+  const claveCoordenadas = `${latitud.toFixed(5)},${longitud.toFixed(5)}`;
   if (cacheCodigosPostales.has(claveCoordenadas)) {
     return cacheCodigosPostales.get(claveCoordenadas);
   }
 
+  const propio = !buscador;
+  const instancia = buscador ?? await crearBuscadorCoordenadas({ validar: coordenadasValidasEspana });
   try {
-    const parametros = new URLSearchParams({
-      lat: String(latitud),
-      lon: String(longitud),
-    });
-
-    const respuesta = await fetch(
-      `${URL_CARTOCIUDAD}?${parametros}`,
-      {
-        signal: AbortSignal.timeout(10000),
-        headers: {
-          'Accept': 'application/json',
-        },
-      }
-    );
-
-    if (!respuesta.ok) {
-      throw new Error(`HTTP ${respuesta.status}`);
-    }
-
-    const datos = await respuesta.json();
-
-    const codigoPostal = /^\d{5}$/.test(
-      String(datos.postalCode ?? '')
-    )
-      ? String(datos.postalCode)
-      : null;
-
-    cacheCodigosPostales.set(
-      claveCoordenadas,
-      codigoPostal
-    );
-
+    const cp = await instancia.buscarCodigoPostal(latitud, longitud, '', provinciaCodigo);
+    const codigoPostal = /^\d{5}$/.test(String(cp ?? '')) ? String(cp) : null;
+    cacheCodigosPostales.set(claveCoordenadas, codigoPostal);
     return codigoPostal;
-
   } catch (error) {
     console.warn(
-      `Error consultando CartoCiudad (${latitud}, ${longitud}): ${error.message}`
+      `Error consultando Selenium (${latitud}, ${longitud}): ${error.message}`
     );
-
     return null;
+  } finally {
+    if (propio) await instancia.cerrar();
   }
 }
 
 /**
- * Completa los códigos postales de las entidades mediante CartoCiudad.
+ * Completa los códigos postales de las entidades mediante Selenium.
  *
- * Se realizan como máximo cinco consultas simultáneas.
+ * Reutiliza una única sesión de navegador para todas las consultas pendientes.
  * Los errores se registran como avisos, nunca como rechazos.
  *
  * @param {object[]} entidades
@@ -364,52 +343,46 @@ async function completarCodigosPostales(entidades, informe) {
       entidad.longitud !== null
   );
 
-  let siguiente = 0;
-
-  async function trabajador() {
-    while (siguiente < pendientes.length) {
-      const entidad = pendientes[siguiente++];
-
-      const codigoPostal = await obtenerCodigoPostal(
-        entidad.latitud,
-        entidad.longitud
-      );
-
-      if (codigoPostal) {
-        entidad.codigo_postal = codigoPostal;
-      } else {
-        // El identificador del informe conserva el ID original.
-        const idOriginal = entidad.cod_entidad
-          .slice(PREFIJO_FUENTE.length + 1);
-
-        const yaTeniaAviso = informe.avisos.some(
-          aviso => aviso.id === idOriginal
+  if (pendientes.length > 0) {
+    const buscador = await crearBuscadorCoordenadas({ validar: coordenadasValidasEspana });
+    try {
+      for (const entidad of pendientes) {
+        const codigoPostal = await obtenerCodigoPostal(
+          entidad.latitud,
+          entidad.longitud,
+          entidad.en_localidad?.en_provincia?.codigo ?? '',
+          buscador,
         );
 
-        informe.avisos.push({
-          id: idOriginal,
-          campo: 'codigo_postal',
-          categoria: 'servicio_externo',
-          mensaje:
-            'No se pudo obtener el código postal mediante CartoCiudad. Se conserva codigo_postal = null.',
-        });
+        if (codigoPostal) {
+          entidad.codigo_postal = codigoPostal;
+        } else {
+          // El identificador del informe conserva el ID original.
+          const idOriginal = entidad.cod_entidad
+            .slice(PREFIJO_FUENTE.length + 1);
 
-        // con_avisos cuenta registros, no número de avisos.
-        if (!yaTeniaAviso) {
-          informe.resumen.con_avisos++;
+          const yaTeniaAviso = informe.avisos.some(
+            aviso => aviso.id === idOriginal
+          );
+
+          informe.avisos.push({
+            id: idOriginal,
+            campo: 'codigo_postal',
+            categoria: 'servicio_externo',
+            mensaje:
+              'No se pudo obtener el código postal mediante Selenium. Se conserva codigo_postal = null.',
+          });
+
+          // con_avisos cuenta registros, no número de avisos.
+          if (!yaTeniaAviso) {
+            informe.resumen.con_avisos++;
+          }
         }
       }
+    } finally {
+      await buscador.cerrar();
     }
   }
-
-  const numeroTrabajadores = Math.min(5, pendientes.length);
-
-  await Promise.all(
-    Array.from(
-      { length: numeroTrabajadores },
-      () => trabajador()
-    )
-  );
 
   informe.resumen.codigos_postales_obtenidos =
     entidades.filter(
@@ -467,12 +440,15 @@ export async function extraerCV(textoCsv, opciones = {}) {
       con_avisos: 0,
       codigos_postales_obtenidos: 0,
       codigos_postales_no_obtenidos: 0,
+      coordenadas_obtenidas: 0,
+      coordenadas_no_obtenidas: 0,
     },
 
     rechazados: [],
     duplicados: [],
     reparados: [],
     avisos: [],
+    geolocalizacion: [],
 
     marcadores_sin_dato: {
       email_zero_gva: 0,
@@ -680,12 +656,12 @@ export async function extraerCV(textoCsv, opciones = {}) {
       : null;
 
     if (!ambito) {
-      avisar(
+      return rechazar(
         'sector',
         sector
-          ? `Sector sin correspondencia con el enum Ambito: "${sector}". Ámbito = null.`
-          : 'Sector vacío. Ámbito = null.',
-        sector ? 'semantico' : 'faltante'
+          ? `Sector sin correspondencia con el enum Ambito: "${sector}".`
+          : 'Sector vacío; el ámbito es obligatorio.',
+        sector ? 'semantico' : 'faltante',
       );
     }
 
@@ -694,9 +670,9 @@ export async function extraerCV(textoCsv, opciones = {}) {
     const direccion = limpiar(r.domici);
 
     if (!direccion) {
-      avisar(
+      return rechazar(
         'domici',
-        'El centro no tiene dirección en el origen. direccion = null.',
+        'Falta la dirección; es un criterio obligatorio de búsqueda.',
         'faltante'
       );
     }
@@ -826,7 +802,7 @@ export async function extraerCV(textoCsv, opciones = {}) {
       ambito,
       direccion,
 
-      // Se completará posteriormente mediante CartoCiudad.
+      // Se completará posteriormente mediante Selenium.
       codigo_postal: null,
 
       longitud,
@@ -867,7 +843,92 @@ export async function extraerCV(textoCsv, opciones = {}) {
   // Enriquecimiento de datos: obtención de códigos postales
   // -------------------------------------------------------------------------
 
-  await completarCodigosPostales(entidades, informe);
+  if (opciones.geocodificar) {
+    const geocodificador = opciones.geocodificador ?? await crearGeocodificador({
+      rutaCache: opciones.rutaCache,
+      territorio: 'ES',
+    });
+    try {
+      for (const [indice, entidad] of entidades.entries()) {
+        // Se conservan las coordenadas válidas del CSV; Selenium solo las completa si faltan.
+        const faltanCoordenadas = entidad.latitud === null || entidad.longitud === null;
+        const faltaCodigoPostal = !entidad.codigo_postal;
+        if (!faltanCoordenadas && !faltaCodigoPostal) continue;
+
+        console.log(`[GEOCODIFICACIÓN] ${indice + 1}/${entidades.length}: buscando ${entidad.cod_entidad} — ${entidad.nombre}`);
+        const geo = await geocodificador.geocodificar(entidad);
+        if (geo.latitud != null && geo.longitud != null) {
+          console.log(`[GEOCODIFICACIÓN] ${entidad.cod_entidad}: coordenadas obtenidas${geo.codigo_postal ? `; CP ${geo.codigo_postal}` : '; sin CP válido'}.`);
+        } else {
+          console.log(`[GEOCODIFICACIÓN] ${entidad.cod_entidad}: sin resultado${geo.motivo ? ` — ${geo.motivo}` : '.'}`);
+        }
+        informe.geolocalizacion.push({
+          id: entidad.cod_entidad, consulta: geo.consulta ?? null,
+          estado: geo.estado, motivo: geo.motivo ?? null,
+          candidato: geo.candidato ?? null, desdeCache: Boolean(geo.desdeCache),
+        });
+
+        if (faltanCoordenadas && geo.latitud != null && geo.longitud != null) {
+          entidad.latitud = geo.latitud;
+          entidad.longitud = geo.longitud;
+          informe.reparados.push({
+            id: entidad.cod_entidad, campo: 'latitud_longitud', categoria: 'faltante',
+            antes: null,
+            despues: `${geo.latitud}, ${geo.longitud}`,
+            motivo: 'Coordenadas obtenidas mediante Selenium, siguiendo el flujo de geocodificación de Catalunya.',
+          });
+        }
+        if (faltaCodigoPostal && geo.codigo_postal) {
+          entidad.codigo_postal = geo.codigo_postal;
+          informe.reparados.push({
+            id: entidad.cod_entidad, campo: 'codigo_postal', categoria: 'faltante',
+            antes: null, despues: geo.codigo_postal,
+            motivo: 'Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com.',
+          });
+        }
+        if (entidad.altitud == null && geo.altitud != null) entidad.altitud = geo.altitud;
+
+        if ((faltaCodigoPostal && !geo.codigo_postal) || (faltanCoordenadas && (geo.latitud == null || geo.longitud == null))) {
+          informe.avisos.push({
+            id: entidad.cod_entidad, campo: 'codigo_postal/latitud_longitud', categoria: 'servicio_externo',
+            mensaje: geo.motivo ?? 'No se pudo completar toda la geolocalización; se rechazará el registro si falta un criterio obligatorio.',
+          });
+        }
+      }
+    } finally {
+      if (!opciones.geocodificador) await geocodificador.cerrar();
+    }
+    informe.resumen.codigos_postales_obtenidos = entidades.filter(e => e.codigo_postal !== null).length;
+    informe.resumen.codigos_postales_no_obtenidos = entidades.filter(e => e.codigo_postal === null).length;
+    informe.resumen.coordenadas_obtenidas = entidades.filter(e => e.latitud !== null && e.longitud !== null).length;
+    informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
+    informe.resumen.con_reparaciones = new Set(informe.reparados.map(r => r.id).filter(Boolean)).size;
+    informe.resumen.con_avisos = new Set(informe.avisos.map(a => a.id).filter(Boolean)).size;
+  } else {
+    await completarCodigosPostales(entidades, informe);
+  }
+
+  for (let i = entidades.length - 1; i >= 0; i--) {
+    const entidad = entidades[i];
+    const faltantes = [
+      !entidad.cod_entidad && ['cod_entidad', 'Falta el código de entidad.'],
+      !entidad.nombre && ['nombre', 'Falta el nombre de la entidad.'],
+      !entidad.direccion && ['direccion', 'Falta la dirección.'],
+      !/^\d{5}$/.test(String(entidad.codigo_postal ?? '')) && ['codigo_postal', 'No se obtuvo un código postal válido.'],
+      !Number.isFinite(entidad.latitud) && ['latitud', 'No se obtuvo una latitud válida.'],
+      !Number.isFinite(entidad.longitud) && ['longitud', 'No se obtuvo una longitud válida.'],
+      !entidad.ambito && ['ambito', 'No se pudo asignar un ámbito válido.'],
+      !entidad.en_localidad?.codigo || !entidad.en_localidad?.nombre ? ['en_localidad', 'Falta la localidad.'] : null,
+      !entidad.en_localidad?.en_provincia?.codigo || !entidad.en_localidad?.en_provincia?.nombre ? ['en_provincia', 'Falta la provincia.'] : null,
+    ].filter(Boolean);
+    if (!faltantes.length) continue;
+    informe.rechazados.push({
+      fila: null, id: entidad.cod_entidad,
+      campo: faltantes.map(([campo]) => campo).join(', '), categoria: 'faltante',
+      motivo: faltantes.map(([, motivo]) => motivo).join(' '),
+    });
+    entidades.splice(i, 1);
+  }
 
   // -------------------------------------------------------------------------
   // Finalización del informe

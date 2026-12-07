@@ -14,7 +14,7 @@ usa Selenium y servicios web (ver más abajo).
 ## Reglas de datos
 
 - `numero_registro` es la clave (`CAN:<numero_registro>`). Si se repite, se elige la primera fila con un ámbito aprobado. Las alternativas de área/subárea quedan como avisos; las filas idénticas y las diferencias en otros datos se informan como duplicados o conflictos.
-- Se mapean `Discapacidad`, `Exclusión Social`, `Tercera Edad`, `Menores Y Juventud`, `Mujer`, `Voluntariado` y `Drogodependencia`. `Varios` y `Voluntariado` se resuelven por subárea según las equivalencias aprobadas. Si no hay equivalencia (por ejemplo `Centros Ocupacionales` o `Varios/Otros`), la fila se rechaza con motivo y no se inventa un ámbito.
+- Se mapean `Discapacidad`, `Exclusión Social`, `Tercera Edad`, `Menores Y Juventud`, `Mujer`, `Voluntariado` y `Drogodependencia`. `Varios` se resuelve por subárea; si no hay equivalencia aprobada, la API intenta clasificarlo con IA y lo rechaza si no obtiene un ámbito válido. También se rechazan registros sin denominación o dirección.
 - `_U` y campos en blanco se tratan como ausentes. Nunca se copian como valores de teléfono, URL o dirección.
 - Los nombres de municipio y provincia son obligatorios. Si faltan, se rechaza la fila y se informa; no se inventa una localidad. La provincia canaria puede recuperarse del prefijo municipal `35` o `38`.
 - La fuente no trae código postal, coordenadas ni correo electrónico. Sin `--geocodificar` se dejan a `null` y se cuentan en `sin_dato_en_origen`. Direcciones fuera del archipiélago no necesitan isla.
@@ -30,14 +30,11 @@ node scripts/canarias/extractor.mjs --exigir-geolocalizacion   # solo desde cach
 El modo `--geocodificar` abre Chrome/Chromium (Selenium), busca cada dirección en
 `coordenadas-gps.com` usando municipio, provincia y dirección, contrasta el resultado con
 CartoCiudad (provincia, municipio y código postal) y obtiene la altitud de Open-Meteo.
-Se guarda en `scripts/canarias/cache_geolocalizacion.json` (ignorado por git) para reutilizar los
-resultados. Si falta dirección, el portal no responde, la provincia o el municipio no coinciden, el
-código postal es inválido o la altitud no se puede obtener, la entidad se rechaza con el motivo en
-`informe.geolocalizacion` y en `informe.rechazados`.
+Guarda los resultados en `scripts/canarias/cache_geolocalizacion.json` para reutilizarlos. Si no se consigue CP o coordenadas válidas, la entidad se rechaza y el motivo queda en
+`informe.geolocalizacion` y `informe.rechazados`.
 
-La API puede exigir esta geolocalización sin abrir navegador: con `CAN_EXIGIR_GEOLOCALIZACION=1`
-solo se cargan entidades que ya estén en la caché; el resto se rechaza indicando que hay que ejecutar
-`--geocodificar`. El campo `altitud` está en el esquema común (`db/schema.sql`, en metros sobre el
+La API geolocaliza automáticamente Canarias y Comunitat Valenciana al cargar. El campo `altitud` está
+en el esquema común (`db/schema.sql`, en metros sobre el
 nivel del mar) y es `null` en Cataluña y Comunitat Valenciana.
 
 El informe incluye rechazos, duplicados, reparaciones, avisos, marcadores y campos ausentes. `entrega1/Informe_CAN.txt` añade las incidencias y contadores de ausencia para facilitar la revisión.

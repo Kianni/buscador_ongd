@@ -48,7 +48,7 @@ export function crearServidor(config, almacen = crearAlmacen(config)) {
 
       if (ruta === '/api/carga' && req.method === 'POST') {
         if (!/^application\/json/i.test(req.headers['content-type'] ?? '')) throw new ErrorPeticion('Content-Type debe ser application/json.');
-        return enviar(res, 200, await cargarFuentes(almacen, await leerJson(req, config.maxBytes), config.dirDatos));
+        return enviar(res, 200, await cargarFuentes(almacen, await leerJson(req, config.maxBytes), config.dirDatos, config));
       }
 
       if (ruta === '/api/almacen' && req.method === 'DELETE') {

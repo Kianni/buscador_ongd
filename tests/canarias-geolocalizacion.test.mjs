@@ -32,37 +32,32 @@ const filaBase = {
 
 const contenidoDe = (...filas) => JSON.stringify(filas.length ? filas : [filaBase]);
 
-const cartoPorDefecto = {
-  postalCode: '35011',
-  provinceCode: '35',
-  province: 'Las Palmas',
-  muni: 'Las Palmas de Gran Canaria',
-  address: 'ESCALERITAS',
-  portalNumber: '33',
-};
-
 function crearStub({
   coordenadas = { latitud: 28.1235, longitud: -15.4363, consulta: 'Calle Mayor 10, Palmas de Gran Canaria (Las), Las Palmas, España' },
-  carto = cartoPorDefecto,
+  codigoPostal = '35011',
   altitud = 62,
   buscarCoordenadas,
+  buscarCodigoPostal,
 } = {}) {
   const buscar = buscarCoordenadas ?? (async () => coordenadas);
+  const buscarCp = buscarCodigoPostal ?? (async () => codigoPostal);
   const fetchFn = async url => {
-    if (url.startsWith('https://www.cartociudad.es')) {
-      return new Response(JSON.stringify(carto), { status: 200 });
-    }
     if (url.startsWith('https://api.open-meteo.com')) {
       return new Response(JSON.stringify({ elevation: [altitud] }), { status: 200 });
     }
     throw new Error(`URL inesperada: ${url}`);
   };
-  return { buscar, fetchFn };
+  return { buscar, buscarCp, fetchFn };
 }
 
 async function extraerConStub(opciones = {}, filas) {
-  const { buscar, fetchFn } = crearStub(opciones);
-  const geocodificador = await crearGeocodificador({ buscarCoordenadas: buscar, fetchFn, rutaCache: null });
+  const { buscar, buscarCp, fetchFn } = crearStub(opciones);
+  const geocodificador = await crearGeocodificador({
+    buscarCoordenadas: buscar,
+    buscarCodigoPostal: buscarCp,
+    fetchFn,
+    rutaCache: null,
+  });
   return extraerCAN(contenidoDe(...(filas ?? [])), { geocodificar: true, geocodificador });
 }
 
@@ -118,18 +113,10 @@ test('un error o timeout de Selenium se registra como rechazo, no como excepció
   assert.match(informe.rechazados[0].motivo, /Error de Selenium: timeout/);
 });
 
-test('un resultado de otra provincia o municipio se rechaza', async () => {
-  const otraProvincia = await extraerConStub({
-    carto: { ...cartoPorDefecto, provinceCode: '38', province: 'Santa Cruz de Tenerife' },
-  });
-  assert.equal(otraProvincia.entidades.length, 0);
-  assert.match(otraProvincia.informe.rechazados[0].motivo, /provincia/);
-
-  const otroMunicipio = await extraerConStub({
-    carto: { ...cartoPorDefecto, muni: 'Telde' },
-  });
-  assert.equal(otroMunicipio.entidades.length, 0);
-  assert.match(otroMunicipio.informe.rechazados[0].motivo, /municipio/);
+test('sin código postal válido de Selenium la entidad se rechaza', async () => {
+  const sinCp = await extraerConStub({ codigoPostal: null });
+  assert.equal(sinCp.entidades.length, 0);
+  assert.match(sinCp.informe.rechazados[0].motivo, /código postal válido/);
 });
 
 test('una altitud no válida se rechaza', async () => {
@@ -145,7 +132,7 @@ test('la caché evita repetir la búsqueda en ejecuciones posteriores', async ()
   try {
     const primero = crearStub();
     const geocodificadorUno = await crearGeocodificador({
-      buscarCoordenadas: primero.buscar, fetchFn: primero.fetchFn, rutaCache,
+      buscarCoordenadas: primero.buscar, buscarCodigoPostal: primero.buscarCp, fetchFn: primero.fetchFn, rutaCache,
     });
     await extraerCAN(contenidoDe(), { geocodificar: true, geocodificador: geocodificadorUno });
     await geocodificadorUno.cerrar();
@@ -153,7 +140,7 @@ test('la caché evita repetir la búsqueda en ejecuciones posteriores', async ()
 
     const segundo = crearStub({ buscarCoordenadas: async () => { throw new Error('no debería buscar'); } });
     const geocodificadorDos = await crearGeocodificador({
-      buscarCoordenadas: segundo.buscar, fetchFn: segundo.fetchFn, rutaCache,
+      buscarCoordenadas: segundo.buscar, buscarCodigoPostal: segundo.buscarCp, fetchFn: segundo.fetchFn, rutaCache,
     });
     const { entidades, informe } = await extraerCAN(contenidoDe(), {
       geocodificar: true, geocodificador: geocodificadorDos,

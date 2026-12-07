@@ -6,7 +6,7 @@ import { aTsv, textoInforme } from '../scripts/exportar-entrega.mjs';
 
 // Estados de cada fuente en la respuesta:
 //   cargada | ya_cargada | no_disponible | error_datos | error_almacen | desconocida
-async function cargarUna(almacen, peticion, dirDatos, yaCargadas) {
+async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {}) {
   const fuente = fuentePorId(peticion.fuente);
   if (!fuente) return { fuente: peticion.fuente, estado: 'desconocida', mensaje: `Fuente desconocida: "${peticion.fuente}".` };
   const base = { fuente: fuente.id, nombre: fuente.nombre };
@@ -27,7 +27,17 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas) {
   }
 
   let resultado;
-  try { resultado = await fuente.extraer(texto); }
+  try {
+    const opcionesExtractor = fuente.id === 'CAN'
+      ? {
+        clasificarAmbitos: opciones.clasificarAmbitosCanarias,
+        ...(opciones.geocodificarLocalizacion ? { geocodificar: true } : {}),
+      }
+      : fuente.id === 'CV' && opciones.geocodificarLocalizacion
+        ? { geocodificar: true }
+        : undefined;
+    resultado = await fuente.extraer(texto, opcionesExtractor);
+  }
   catch (e) { return { ...base, estado: 'error_datos', mensaje: `El archivo no se pudo interpretar: ${e.message}` }; }
 
   // Defensa en profundidad: ninguna entidad que incumpla el esquema llega al almacén.
@@ -35,8 +45,23 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas) {
   const validas = [];
   for (const e of resultado.entidades) {
     const problemas = problemasDeEntidad(e, fuente.id);
-    if (problemas.length) informe.rechazados.push({ fila: null, id: e?.cod_entidad ?? null, campo: null, motivo: `Incumple el esquema: ${problemas.join(' ')}` });
-    else validas.push(e);
+    if (problemas.length) {
+      const campos = [...new Set(problemas.map(motivo =>
+        motivo.startsWith('codigo_postal') ? 'codigo_postal'
+          : motivo.startsWith('longitud') ? 'longitud'
+            : motivo.startsWith('latitud') ? 'latitud'
+              : motivo.startsWith('en_localidad') ? 'en_localidad'
+                : motivo.startsWith('en_provincia') ? 'en_provincia'
+                  : motivo.startsWith('ambito') ? 'ambito'
+                    : motivo.startsWith('direccion') ? 'direccion'
+                      : motivo.startsWith('nombre') ? 'nombre'
+                      : motivo.startsWith('cod_entidad') ? 'cod_entidad' : null,
+      ).filter(Boolean))];
+      informe.rechazados.push({
+        fila: null, id: e?.cod_entidad ?? null, campo: campos.join(', ') || null,
+        categoria: 'faltante', motivo: `Registro rechazado: ${problemas.join(' ')}`,
+      });
+    } else validas.push(e);
   }
   informe.resumen.rechazados = informe.rechazados.length;
   informe.resumen.cargados = validas.length;
@@ -65,7 +90,7 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas) {
  * @param almacen  objeto con estado()/cargar()/borrar()
  * @param peticion {fuentes: [{fuente: 'CAT'|'CV'|'CAN', contenido?: string}]}
  */
-export async function cargarFuentes(almacen, peticion, dirDatos) {
+export async function cargarFuentes(almacen, peticion, dirDatos, opciones = {}) {
   const lista = peticion?.fuentes;
   if (!Array.isArray(lista) || lista.length === 0) throw new ErrorPeticion('Indique al menos una fuente en "fuentes".');
   if (new Set(lista.map(f => f?.fuente)).size !== lista.length) throw new ErrorPeticion('Hay fuentes repetidas en la petición.');
@@ -74,7 +99,7 @@ export async function cargarFuentes(almacen, peticion, dirDatos) {
   const resultados = [];
   for (const item of lista) {
     if (!item || typeof item.fuente !== 'string') throw new ErrorPeticion('Cada elemento de "fuentes" necesita el campo "fuente".');
-    resultados.push(await cargarUna(almacen, item, dirDatos, yaCargadas));
+    resultados.push(await cargarUna(almacen, item, dirDatos, yaCargadas, opciones));
   }
   return { resultados, estado: await almacen.estado() };
 }

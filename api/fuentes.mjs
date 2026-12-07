@@ -16,16 +16,13 @@ export const FUENTES = [
   {
     id: 'CV', nombre: 'Comunitat Valenciana', formato: 'CSV', extension: '.csv',
     archivoPorDefecto: 'entidades_CV.csv',
-    extraer: async texto => extraerCV(texto),
+    extraer: async (texto, opciones = {}) => extraerCV(texto, opciones),
   },
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',
     archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26.json',
-    extraer: async texto => extraerCAN(texto, {
-      // Modo estricto: solo se cargan entidades ya geolocalizadas en caché.
-      // Genera la caché con: node scripts/canarias/extractor.mjs --geocodificar
-      exigirGeolocalizacion: process.env.CAN_EXIGIR_GEOLOCALIZACION === '1',
-    }),
+    // La API pasa las opciones de geolocalización durante la carga.
+    extraer: async (texto, opciones = {}) => extraerCAN(texto, opciones),
   },
 ];
 
