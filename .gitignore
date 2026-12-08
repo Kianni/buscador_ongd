@@ -4,4 +4,5 @@
 __pycache__/
 node_modules/
 scripts/canarias/cache_geolocalizacion.json
+scripts/valenciana/cache_geolocalizacion.json
 /se-metadata.json
