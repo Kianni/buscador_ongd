@@ -22,7 +22,7 @@ export function cargarConfig(env = process.env) {
     puerto: Number(valor('PORT') || 3000),
     supabaseUrl: valor('SUPABASE_URL').replace(/\/+$/, ''),
     supabaseClave: valor('SUPABASE_SERVICE_ROLE_KEY'),
-    dirDatos: path.resolve(RAIZ, valor('DATA_DIR') || 'data'),
+    dirDatos: path.resolve(RAIZ, valor('DATA_DIR') || 'data_files'),
     geocodificarLocalizacion: valor('GEOCODIFICAR_LOCALIZACION') !== '0',
     clasificarAmbitosCanarias: valor('CLASIFICAR_AMBITOS_CANARIAS') !== '0',
     maxBytes: 10 * 1024 * 1024,

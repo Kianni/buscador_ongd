@@ -10,17 +10,17 @@ const require = createRequire(import.meta.url);
 export const FUENTES = [
   {
     id: 'CAT', nombre: 'Catalunya', formato: 'XML', extension: '.xml',
-    archivoPorDefecto: 'Entitats_ONGD_pretty.xml',
+    archivoPorDefecto: 'Entitats_ONGD_pretty (2).xml',
     extraer: async texto => require('../scripts/catalunya/extractor.js').extraerCAT(texto),
   },
   {
     id: 'CV', nombre: 'Comunitat Valenciana', formato: 'CSV', extension: '.csv',
-    archivoPorDefecto: 'entidades_CV.csv',
+    archivoPorDefecto: 'entidades_CV (1).csv',
     extraer: async (texto, opciones = {}) => extraerCV(texto, opciones),
   },
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',
-    archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26.json',
+    archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26 (1).json',
     // La API pasa las opciones de geolocalización durante la carga.
     extraer: async (texto, opciones = {}) => extraerCAN(texto, opciones),
   },
