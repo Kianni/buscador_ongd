@@ -16,21 +16,47 @@ const normalizar = texto => String(texto ?? '')
   .replace(/[\u0300-\u036f]/g, '')
   .toLowerCase()
   .replace(/\([^)]*\)/g, ' ')
-  .replace(/\b(las|los|la|el|de|del|da|san|santa)\b/g, ' ')
+  .replace(/\b[ld]'/g, ' ')
+  .replace(/\b(las|los|la|el|les|els|de|del|dels|da|san|santa|sant)\b/g, ' ')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-/** Compara el municipio esperado con el devuelto por CartoCiudad, tolerando artículos y paréntesis. */
+const variantesMunicipio = texto => {
+  const limpio = String(texto ?? '').trim();
+  if (!limpio) return [];
+  const partes = limpio.split('/').map(p => p.trim()).filter(Boolean);
+  return partes.length > 1 ? [limpio, ...partes] : [limpio];
+};
+
+/** Compara el municipio esperado con el devuelto por CartoCiudad, tolerando artículos, paréntesis y nombres bilingües. */
 export function mismoMunicipio(esperado, obtenido) {
-  const a = new Set(normalizar(esperado).split(' ').filter(Boolean));
-  const b = new Set(normalizar(obtenido).split(' ').filter(Boolean));
-  return a.size > 0 && b.size > 0 && a.size === b.size && [...a].every(t => b.has(t));
+  const tokens = v => new Set(normalizar(v).split(' ').filter(Boolean));
+  const varsA = variantesMunicipio(esperado).map(tokens).filter(s => s.size > 0);
+  const varsB = variantesMunicipio(obtenido).map(tokens).filter(s => s.size > 0);
+  return varsA.some(a => varsB.some(b => a.size === b.size && [...a].every(t => b.has(t))));
 }
 
 /** Acepta solo coordenadas finitas dentro del archipiélago canario. */
 export function coordenadasValidas(latitud, longitud) {
   return Number.isFinite(latitud) && Number.isFinite(longitud) &&
     latitud >= 27.5 && latitud <= 29.5 && longitud >= -18.5 && longitud <= -13;
+}
+
+/** Acepta solo coordenadas finitas dentro de la Comunitat Valenciana. */
+export function coordenadasValidasCV(latitud, longitud) {
+  return Number.isFinite(latitud) && Number.isFinite(longitud) &&
+    latitud >= 37.8 && latitud <= 40.9 && longitud >= -1.6 && longitud <= 0.8;
+}
+
+/** Distancia aproximada en metros entre dos coordenadas WGS84 (Haversine). */
+export function distanciaMetros(lat1, lon1, lat2, lon2) {
+  const rad = g => (g * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = rad(lat2 - lat1);
+  const dLon = rad(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 function existe(ruta) {
@@ -107,19 +133,23 @@ const BOTON_COORDENADAS = By.xpath(
 );
 
 /** Crea un buscador Selenium reutilizable. `buscar(entidad)` devuelve coords o null. */
-export async function crearBuscadorCoordenadas() {
+export async function crearBuscadorCoordenadas({ validarCoordenadas = coordenadasValidas } = {}) {
   let driver = null;
 
   async function buscarUnaVez(entidad) {
     const direccion = String(entidad.direccion ?? '').replace(/\s+/g, ' ').trim();
-    const municipio = String(entidad.en_localidad?.nombre ?? '').trim();
-    const provincia = String(entidad.en_localidad?.en_provincia?.nombre ?? '').trim();
-    if (!direccion || !municipio) {
+    const nombre = String(entidad.nombre ?? '').replace(/\s+/g, ' ').trim();
+    const municipio = String(entidad.en_localidad?.nombre ?? '').split('/')[0].trim();
+    const provincia = String(entidad.en_localidad?.en_provincia?.nombre ?? '').split('/')[0].trim();
+    const cp = String(entidad.codigo_postal ?? '').trim();
+    const via = direccion || nombre;
+    if (!via || !municipio) {
       return { consulta: null, latitud: null, longitud: null, motivo: 'Falta la dirección o el municipio.' };
     }
 
     const consulta = [
-      direccion,
+      via,
+      /^\d{5}$/.test(cp) ? cp : null,
       municipio,
       provincia && normalizar(provincia) !== normalizar(municipio) ? provincia : null,
       'España',
@@ -166,8 +196,8 @@ export async function crearBuscadorCoordenadas() {
 
     return {
       consulta,
-      latitud: coordenadasValidas(latitud, longitud) ? latitud : null,
-      longitud: coordenadasValidas(latitud, longitud) ? longitud : null,
+      latitud: validarCoordenadas(latitud, longitud) ? latitud : null,
+      longitud: validarCoordenadas(latitud, longitud) ? longitud : null,
       motivo: valores.err ? `El portal respondió: ${valores.err}` : null,
     };
   }
@@ -258,9 +288,11 @@ export async function crearGeocodificador({
   fetchFn = fetch,
   rutaCache = RUTA_CACHE,
   soloCache = false,
+  validarCoordenadas = coordenadasValidas,
+  comandoCache = 'node scripts/canarias/extractor.mjs --geocodificar',
 } = {}) {
   const buscadorPropio = !buscarCoordenadas && !soloCache;
-  const buscador = buscadorPropio ? await crearBuscadorCoordenadas() : null;
+  const buscador = buscadorPropio ? await crearBuscadorCoordenadas({ validarCoordenadas }) : null;
   const buscar = buscarCoordenadas ?? (entidad => buscador.buscar(entidad));
   const cache = leerCache(rutaCache);
 
@@ -272,7 +304,7 @@ export async function crearGeocodificador({
       if (soloCache) {
         return {
           estado: 'sin_resultado',
-          motivo: 'Sin geolocalización en caché; ejecuta `node scripts/canarias/extractor.mjs --geocodificar`.',
+          motivo: `Sin geolocalización en caché; ejecuta \`${comandoCache}\`.`,
         };
       }
 
@@ -294,6 +326,13 @@ export async function crearGeocodificador({
       }
 
       const { latitud, longitud, consulta } = consultaSelenium;
+      if (!validarCoordenadas(latitud, longitud)) {
+        return {
+          estado: 'sin_resultado',
+          consulta: consulta ?? null,
+          motivo: `Coordenadas fuera de rango: (${latitud}, ${longitud}).`,
+        };
+      }
       let candidato;
       try {
         candidato = await consultarCartoCiudad(latitud, longitud, fetchFn);
@@ -316,6 +355,12 @@ export async function crearGeocodificador({
       }
       if (!candidato.codigo_postal) {
         return { estado: 'sin_resultado', consulta, candidato, motivo: 'CartoCiudad no devolvió un código postal válido.' };
+      }
+      if (provinciaEsperada && candidato.codigo_postal.slice(0, 2) !== provinciaEsperada) {
+        return {
+          estado: 'sin_resultado', consulta, candidato,
+          motivo: `El código postal "${candidato.codigo_postal}" no corresponde a la provincia "${provinciaEsperada}".`,
+        };
       }
 
       let altitud;

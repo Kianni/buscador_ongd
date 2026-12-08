@@ -16,7 +16,11 @@ export const FUENTES = [
   {
     id: 'CV', nombre: 'Comunitat Valenciana', formato: 'CSV', extension: '.csv',
     archivoPorDefecto: 'entidades_CV.csv',
-    extraer: async texto => extraerCV(texto),
+    extraer: async texto => extraerCV(texto, {
+      // Modo estricto: solo se cargan entidades ya geolocalizadas en caché.
+      // Genera la caché con: node scripts/valenciana/extractor.mjs --geocodificar
+      exigirGeolocalizacion: process.env.CV_EXIGIR_GEOLOCALIZACION === '1',
+    }),
   },
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',

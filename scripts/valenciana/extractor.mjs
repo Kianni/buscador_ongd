@@ -33,8 +33,14 @@ import {
   contarPorCategoria,
   posiblesDuplicados
 } from '../../lib/informe.mjs';
+import {
+  coordenadasValidasCV,
+  crearGeocodificador,
+  distanciaMetros,
+} from '../canarias/geocodificador.mjs';
 
 export const PREFIJO_FUENTE = 'CV';
+export const RUTA_CACHE = fileURLToPath(new URL('./cache_geolocalizacion.json', import.meta.url));
 
 // Provincias de la Comunitat Valenciana
 // Código INE = dos primeros dígitos del código de municipio.
@@ -428,10 +434,25 @@ async function completarCodigosPostales(entidades, informe) {
 
 /**
  * @param {string} textoCsv Contenido del CSV de la Comunitat Valenciana.
- * @param {{municipios?: Map<string,string>}} [opciones]
+ * @param {{
+ *   municipios?: Map<string,string>,
+ *   geocodificar?: boolean,
+ *   exigirGeolocalizacion?: boolean,
+ *   geocodificador?: object|null,
+ *   rutaCache?: string|null,
+ *   umbralDiscrepanciaMetros?: number,
+ * }} [opciones]
  * @returns {Promise<{entidades: object[], informe: object}>}
  */
 export async function extraerCV(textoCsv, opciones = {}) {
+  const {
+    geocodificar = false,
+    exigirGeolocalizacion = geocodificar,
+    geocodificador: geocodificadorDado = null,
+    rutaCache = RUTA_CACHE,
+    umbralDiscrepanciaMetros = 500,
+  } = opciones;
+
   const municipios =
     opciones.municipios ?? cargarMunicipios();
 
@@ -467,12 +488,15 @@ export async function extraerCV(textoCsv, opciones = {}) {
       con_avisos: 0,
       codigos_postales_obtenidos: 0,
       codigos_postales_no_obtenidos: 0,
+      geolocalizadas: 0,
+      sin_geolocalizacion: 0,
     },
 
     rechazados: [],
     duplicados: [],
     reparados: [],
     avisos: [],
+    geolocalizacion: [],
 
     marcadores_sin_dato: {
       email_zero_gva: 0,
@@ -481,11 +505,13 @@ export async function extraerCV(textoCsv, opciones = {}) {
 
     sin_dato_en_origen: {
       codigo_postal: 0,
+      altitud: 0,
       url: 0,
     },
   };
 
   const entidades = [];
+  const filaPorEntidad = new Map();
 
   // id -> JSON de la fila original.
   const vistos = new Map();
@@ -680,11 +706,11 @@ export async function extraerCV(textoCsv, opciones = {}) {
       : null;
 
     if (!ambito) {
-      avisar(
+      return rechazar(
         'sector',
         sector
-          ? `Sector sin correspondencia con el enum Ambito: "${sector}". Ámbito = null.`
-          : 'Sector vacío. Ámbito = null.',
+          ? `Sector sin correspondencia con el enum Ambito: "${sector}".`
+          : 'Sector vacío; el ámbito es obligatorio.',
         sector ? 'semantico' : 'faltante'
       );
     }
@@ -816,12 +842,16 @@ export async function extraerCV(textoCsv, opciones = {}) {
     // --- Datos no disponibles en el CSV
 
     informe.sin_dato_en_origen.codigo_postal++;
+    informe.sin_dato_en_origen.altitud++;
     informe.sin_dato_en_origen.url++;
 
     // --- Construcción de la entidad
 
+    const codEntidad = `${PREFIJO_FUENTE}:${id}`;
+    filaPorEntidad.set(codEntidad, fila);
+
     entidades.push({
-      cod_entidad: `${PREFIJO_FUENTE}:${id}`,
+      cod_entidad: codEntidad,
       nombre,
       ambito,
       direccion,
@@ -864,23 +894,139 @@ export async function extraerCV(textoCsv, opciones = {}) {
   });
 
   // -------------------------------------------------------------------------
-  // Enriquecimiento de datos: obtención de códigos postales
+  // Enriquecimiento de datos: geolocalización con Selenium + CartoCiudad + Open-Meteo
   // -------------------------------------------------------------------------
 
-  await completarCodigosPostales(entidades, informe);
+  const usarGeocodificador = Boolean(geocodificar || exigirGeolocalizacion || geocodificadorDado);
+  let entidadesFinales = entidades;
+
+  if (usarGeocodificador) {
+    const geocodificador = geocodificadorDado ?? await crearGeocodificador({
+      rutaCache,
+      soloCache: !geocodificar && exigirGeolocalizacion,
+      validarCoordenadas: coordenadasValidasCV,
+      comandoCache: 'node scripts/valenciana/extractor.mjs --geocodificar',
+    });
+
+    const aceptadas = [];
+    try {
+      for (const entidad of entidades) {
+        const idOriginal = entidad.cod_entidad.slice(PREFIJO_FUENTE.length + 1);
+        const fila = filaPorEntidad.get(entidad.cod_entidad) ?? null;
+        const geo = await geocodificador.geocodificar(entidad);
+
+        const entradaGeo = {
+          id: idOriginal,
+          consulta: geo.consulta ?? null,
+          estado: geo.estado,
+          motivo: geo.motivo ?? null,
+          candidato: geo.candidato ?? null,
+          desdeCache: Boolean(geo.desdeCache),
+        };
+
+        if (geo.estado !== 'ok') {
+          informe.geolocalizacion.push(entradaGeo);
+          informe.rechazados.push({
+            fila,
+            id: idOriginal,
+            campo: 'codigo_postal,latitud,longitud,altitud',
+            categoria: geo.motivo?.startsWith('Error de Selenium') ? 'servicio_externo' : 'semantico',
+            motivo: geo.motivo ?? 'No se pudo resolver la geolocalización.',
+          });
+          continue;
+        }
+
+        const teniaUtm = entidad.latitud !== null && entidad.longitud !== null;
+        if (teniaUtm) {
+          const distancia = distanciaMetros(entidad.latitud, entidad.longitud, geo.latitud, geo.longitud);
+          if (distancia > umbralDiscrepanciaMetros) {
+            const metros = Math.round(distancia);
+            entradaGeo.discrepancia_utm_metros = metros;
+            informe.avisos.push({
+              fila,
+              id: idOriginal,
+              campo: 'longitud,latitud',
+              categoria: 'semantico',
+              mensaje: `Discrepancia de ${metros} m entre las coordenadas UTM de origen (${entidad.latitud}, ${entidad.longitud}) y Selenium (${geo.latitud}, ${geo.longitud}). Se conservan las coordenadas UTM.`,
+            });
+          }
+        } else {
+          entidad.latitud = geo.latitud;
+          entidad.longitud = geo.longitud;
+          informe.reparados.push(
+            {
+              fila,
+              id: idOriginal,
+              campo: 'latitud',
+              categoria: 'faltante',
+              antes: null,
+              despues: geo.latitud,
+              motivo: 'Latitud obtenida por Selenium en coordenadas-gps.com y verificada con CartoCiudad.',
+            },
+            {
+              fila,
+              id: idOriginal,
+              campo: 'longitud',
+              categoria: 'faltante',
+              antes: null,
+              despues: geo.longitud,
+              motivo: 'Longitud obtenida por Selenium en coordenadas-gps.com y verificada con CartoCiudad.',
+            },
+          );
+        }
+
+        entidad.codigo_postal = geo.codigo_postal;
+        entidad.altitud = geo.altitud;
+        informe.reparados.push(
+          {
+            fila,
+            id: idOriginal,
+            campo: 'codigo_postal',
+            categoria: 'faltante',
+            antes: null,
+            despues: geo.codigo_postal,
+            motivo: 'Código postal resuelto mediante CartoCiudad a partir de las coordenadas obtenidas por Selenium.',
+          },
+          {
+            fila,
+            id: idOriginal,
+            campo: 'altitud',
+            categoria: 'faltante',
+            antes: null,
+            despues: geo.altitud,
+            motivo: 'Altitud obtenida de Open-Meteo (metros sobre el nivel del mar).',
+          },
+        );
+
+        informe.geolocalizacion.push(entradaGeo);
+        aceptadas.push(entidad);
+      }
+    } finally {
+      if (!geocodificadorDado) await geocodificador.cerrar();
+    }
+    entidadesFinales = aceptadas;
+  }
 
   // -------------------------------------------------------------------------
   // Finalización del informe
   // -------------------------------------------------------------------------
 
-  informe.resumen.cargados = entidades.length;
+  informe.resumen.cargados = entidadesFinales.length;
   informe.resumen.rechazados = informe.rechazados.length;
+  informe.resumen.con_reparaciones = new Set(informe.reparados.map(r => r.id).filter(Boolean)).size;
+  informe.resumen.con_avisos = new Set(informe.avisos.map(a => a.id).filter(Boolean)).size;
+  informe.resumen.codigos_postales_obtenidos = entidadesFinales.filter(e => e.codigo_postal !== null).length;
+  informe.resumen.codigos_postales_no_obtenidos = entidadesFinales.filter(e => e.codigo_postal === null).length;
+  informe.resumen.geolocalizadas = entidadesFinales.filter(e =>
+    e.codigo_postal !== null && e.latitud !== null && e.longitud !== null && e.altitud !== null,
+  ).length;
+  informe.resumen.sin_geolocalizacion = informe.geolocalizacion.filter(g => g.estado !== 'ok').length;
 
-  posiblesDuplicados(entidades, informe);
+  posiblesDuplicados(entidadesFinales, informe);
   contarPorCategoria(informe);
 
   return {
-    entidades,
+    entidades: entidadesFinales,
     informe,
   };
 }
@@ -893,11 +1039,14 @@ if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const [entrada, salida] = process.argv.slice(2);
+  const argumentos = process.argv.slice(2);
+  const geocodificar = argumentos.includes('--geocodificar');
+  const exigirGeolocalizacion = geocodificar || argumentos.includes('--exigir-geolocalizacion');
+  const [entrada, salida] = argumentos.filter(arg => !arg.startsWith('--'));
 
   if (!entrada) {
     console.error(
-      'Uso: node extractor.mjs entrada.csv [salida.json]'
+      'Uso: node extractor.mjs entrada.csv [salida.json] [--geocodificar] [--exigir-geolocalizacion]'
     );
 
     process.exit(1);
@@ -905,7 +1054,8 @@ if (
 
   try {
     const { entidades, informe } = await extraerCV(
-      fs.readFileSync(entrada, 'utf8')
+      fs.readFileSync(entrada, 'utf8'),
+      { geocodificar, exigirGeolocalizacion }
     );
 
     const destino =
