@@ -488,7 +488,7 @@ Registros Reparados:
     "campo": "ambito",
     "categoria": "faltante",
     "antes": null,
-    "despues": "INCLUSION_SOCIAL",
+    "despues": "MIGRACION",
     "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
   },
   {
@@ -512,7 +512,7 @@ Registros Reparados:
     "campo": "ambito",
     "categoria": "faltante",
     "antes": null,
-    "despues": "INCLUSION_SOCIAL",
+    "despues": "CULTURA_Y_DESARROLLO_COMUNITARIO",
     "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
   },
   {
