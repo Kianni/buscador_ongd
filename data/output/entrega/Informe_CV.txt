@@ -1,0 +1,245 @@
+Resumen:
+
+{
+  "leidos": 12,
+  "cargados": 10,
+  "rechazados": 0,
+  "duplicados": 2,
+  "con_reparaciones": 13,
+  "con_avisos": 1,
+  "codigos_postales_obtenidos": 10,
+  "codigos_postales_no_obtenidos": 0,
+  "coordenadas_obtenidas": 10,
+  "coordenadas_no_obtenidas": 0,
+  "por_categoria": {
+    "formato": {
+      "rechazados": 0,
+      "reparados": 1,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "faltante": {
+      "rechazados": 0,
+      "reparados": 12,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "rango": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 1,
+      "duplicados": 0
+    },
+    "duplicado": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 2
+    },
+    "semantico": {
+      "rechazados": 0,
+      "reparados": 1,
+      "avisos": 0,
+      "duplicados": 0
+    }
+  }
+}
+
+Registros Reparados:
+
+[
+  {
+    "fila": 2,
+    "id": "66",
+    "campo": "x_25830/y_25830",
+    "categoria": "formato",
+    "antes": "691303 4333847,00",
+    "despues": "691303 4333847",
+    "motivo": "Coma decimal sustituida por punto."
+  },
+  {
+    "fila": 8,
+    "id": "207",
+    "campo": "provincia",
+    "categoria": "semantico",
+    "antes": "València/Valencia",
+    "despues": "Alacant/Alicante",
+    "motivo": "La provincia del origen no coincide con el prefijo 03 del código de municipio 03063; manda el código."
+  },
+  {
+    "fila": 10,
+    "id": "1645",
+    "campo": "x_25830/y_25830",
+    "categoria": "faltante",
+    "antes": "715185 (vacío)",
+    "despues": "715185 4369513",
+    "motivo": "Coordenada no válida o ausente; recuperada del campo WKT."
+  },
+  {
+    "id": "CV:1491",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46002",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:66",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46825",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:394",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12006",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1616",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46620",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1120",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46389",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:911",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "03570",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:207",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "03700",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:364",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38.3701939, -0.4767133",
+    "motivo": "Coordenadas obtenidas mediante Selenium, siguiendo el flujo de geocodificación de Catalunya."
+  },
+  {
+    "id": "CV:364",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "03015",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1645",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46960",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:992",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46420",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  }
+]
+
+Registros Rechazados:
+
+[]
+
+Geolocalización:
+
+[
+  {
+    "id": "CV:1491",
+    "consulta": "C/ Cuenca, nº 89, planta 1ª pta. 2, València, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:66",
+    "consulta": "SAN ANTONIO, 20, Bicorp, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:394",
+    "consulta": "AVDA. DE ALCORA, 132 BAJO, Castelló de la Plana, Castelló/Castellón, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1616",
+    "consulta": "C/ TRINQUETE, 29, Ayora, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1120",
+    "consulta": "URB. MONTE TESORO 6, CALLE 1, Nº 2, Turís, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:911",
+    "consulta": "CALLE TRAMONTANA Nº 2, la Vila Joiosa/Villajoyosa, Alacant/Alicante, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:207",
+    "consulta": "MARQUESA VALERO DE PALMA, 8, Dénia, Alacant/Alicante, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:364",
+    "consulta": "Av. Antonio Ramos Carratalá, 17, Alacant/Alicante, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1645",
+    "consulta": "Carretera Plá de Quart, Km 3, Aldaia, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:992",
+    "consulta": "C/ LES DUNES Nº 9 ( EL PERELLO ), Sueca, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  }
+]

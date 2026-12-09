@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { extraerCV, utm30ToLonLat, parseCsv } from '../scripts/valenciana/extractor.mjs';
+import { extraerCV, utm30ToLonLat, parseCsv } from '../extractors/valenciana/extractor.mjs';
 import { procesarEmails, procesarTelefonos } from '../lib/contacto.mjs';
 
 const prueba = fs.readFileSync(new URL('./fixtures/prueba_cv.csv', import.meta.url), 'utf8');
@@ -95,7 +95,7 @@ test('CSV sin columnas obligatorias lanza un error claro', () => {
 });
 
 test('el CSV completo se procesa entero y todo cod_entidad es único', () => {
-  const ruta = new URL('../data/entidades_CV.csv', import.meta.url);
+  const ruta = new URL('../data/input/entidades_CV.csv', import.meta.url);
   if (!fs.existsSync(ruta)) return;
   const r = extraerCV(fs.readFileSync(ruta, 'utf8'));
   assert.equal(r.informe.resumen.leidos, 1697);

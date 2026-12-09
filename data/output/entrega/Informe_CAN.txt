@@ -1,0 +1,478 @@
+Resumen:
+
+{
+  "leidos": 12,
+  "cargados": 6,
+  "rechazados": 4,
+  "duplicados": 2,
+  "con_reparaciones": 6,
+  "con_avisos": 0,
+  "geolocalizadas": 6,
+  "sin_geolocalizacion": 0,
+  "por_categoria": {
+    "formato": {
+      "rechazados": 0,
+      "reparados": 6,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "faltante": {
+      "rechazados": 1,
+      "reparados": 24,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "rango": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "duplicado": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 2
+    },
+    "semantico": {
+      "rechazados": 3,
+      "reparados": 2,
+      "avisos": 0,
+      "duplicados": 0
+    }
+  }
+}
+
+Registros Reparados:
+
+[
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "direccion_provincia_id/nombre",
+    "categoria": "semantico",
+    "antes": "99 Desconocida",
+    "despues": "38 Santa Cruz de Tenerife",
+    "motivo": "Provincia desconocida o marcador; recuperada del prefijo municipal canario."
+  },
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)922584030",
+    "despues": "922584030",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38359",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.4615547,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.4133777,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 1,
+    "id": "ERE2003CA00013",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 776,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "35030",
+    "despues": "38001",
+    "motivo": "Código municipal incompatible con la provincia; corregido mediante el nombre oficial del municipio en el registro."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)922579403",
+    "despues": "922579403",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38008",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.4690201,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.2725457,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2021TF00137",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 145,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  },
+  {
+    "fila": 4,
+    "id": "ERE2006CA00009",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)922433500",
+    "despues": "922433500",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 4,
+    "id": "ERE2006CA00009",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38710",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 4,
+    "id": "ERE2006CA00009",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.65,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 4,
+    "id": "ERE2006CA00009",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -17.78333,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 4,
+    "id": "ERE2006CA00009",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 324,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  },
+  {
+    "fila": 7,
+    "id": "ERE2018CA00001",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)922496118",
+    "despues": "922496118",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 7,
+    "id": "ERE2018CA00001",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38130",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 7,
+    "id": "ERE2018CA00001",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.5717918,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 7,
+    "id": "ERE2018CA00001",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.1968039,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 7,
+    "id": "ERE2018CA00001",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 23,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  },
+  {
+    "fila": 10,
+    "id": "ERE2017CA00015",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)637737979",
+    "despues": "637737979",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 10,
+    "id": "ERE2017CA00015",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38202",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 10,
+    "id": "ERE2017CA00015",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.4897045,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 10,
+    "id": "ERE2017CA00015",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.3223836,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 10,
+    "id": "ERE2017CA00015",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 565,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2022TF00012",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)628747191",
+    "despues": "628747191",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2022TF00012",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38003",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2022TF00012",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.46824,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2022TF00012",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.25462,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2022TF00012",
+    "campo": "altitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 48,
+    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
+  }
+]
+
+Registros Rechazados:
+
+[
+  {
+    "fila": 3,
+    "id": "ERE2003CA00009",
+    "campo": "area_nombre/subarea_nombre",
+    "categoria": "semantico",
+    "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
+  },
+  {
+    "fila": 5,
+    "id": "ERE2009CA00012",
+    "campo": "area_nombre/subarea_nombre",
+    "categoria": "semantico",
+    "motivo": "Área \"Varios\" con subárea C sin equivalencia aprobada. No existe una regla determinista para esta combinación."
+  },
+  {
+    "fila": 6,
+    "id": "ERE2026CA00016",
+    "campo": "denominacion",
+    "categoria": "faltante",
+    "motivo": "Falta la denominación; el nombre es obligatorio para la búsqueda."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2004CA00006",
+    "campo": "area_nombre/subarea_nombre",
+    "categoria": "semantico",
+    "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
+  }
+]
+
+Geolocalización:
+
+[
+  {
+    "id": "ERE2003CA00013",
+    "consulta": "Calle Real, 132, Tacoronte, Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "ERE2021TF00137",
+    "consulta": "Calle Hero, 19, Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "ERE2006CA00009",
+    "consulta": "Calle Behahore, 4, Breña Alta, Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "ERE2018CA00001",
+    "consulta": "Calle Cristobal, 114, Matanza de Acentejo (La), Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "ERE2017CA00015",
+    "consulta": "Calle Maya, 20, Laguna (La), Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "ERE2022TF00012",
+    "consulta": "Calle Alcalde Garcia Ramos, 6, 11 D 2, Santa Cruz de Tenerife, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  }
+]
+
+Registros Duplicados:
+
+[
+  {
+    "fila": 9,
+    "id": "ERE2018CA00001",
+    "nombre": "Vida Con Salud Asoc Sociaocultural",
+    "fila_original": 7,
+    "categoria": "duplicado",
+    "tipo": "idéntico",
+    "accion": "Se conserva la fila seleccionada (7)."
+  },
+  {
+    "fila": 12,
+    "id": "ERE2022TF00012",
+    "nombre": "Asoc Afamca - Tenerife (asociacion De La Familia Canaria)",
+    "fila_original": 11,
+    "categoria": "duplicado",
+    "tipo": "idéntico",
+    "accion": "Se conserva la fila seleccionada (11)."
+  }
+]
+
+Avisos:
+
+[]
+
+Marcadores sin dato:
+
+{
+  "direccion_complemento": 8,
+  "direccion_provincia_id": 1,
+  "direccion_provincia_nombre": 1,
+  "direccion_municipio_nombre": 0,
+  "direccion_isla_id": 0,
+  "direccion_isla_nombre": 0,
+  "telefono_1": 0,
+  "telefono_2": 12,
+  "pagina_web": 12,
+  "area_id": 0,
+  "area_nombre": 0,
+  "subarea_id": 6,
+  "subarea_nombre": 6
+}
+
+Campos vacíos:
+
+{
+  "direccion_tipo_via": 0
+}
+
+Sin dato en origen:
+
+{
+  "isla_no_aplica": 0,
+  "codigo_postal": 0,
+  "longitud_latitud": 0,
+  "altitud": 0,
+  "correo_electronico": 6
+}

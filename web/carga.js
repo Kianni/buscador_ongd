@@ -6,8 +6,7 @@ const el = (etiqueta, props = {}, ...hijos) => {
   return nodo;
 };
 
-const estado = { fuentes: [], almacen: null, archivos: new Map(), ocupado: false };
-const MAX_BYTES = 10 * 1024 * 1024;
+const estado = { fuentes: [], almacen: null, ocupado: false };
 const TIPOS = { formato: 'Formato', faltante: 'Faltante', rango: 'Fuera de rango', duplicado: 'Duplicado', semantico: 'Semántico' };
 const ETIQUETAS = { cargada: 'Cargada', ya_cargada: 'Ya cargada', no_disponible: 'No disponible', error_datos: 'Error en los datos', error_almacen: 'Error del almacén', desconocida: 'Desconocida' };
 
@@ -42,26 +41,9 @@ function pintarFuentes() {
     const notas = [];
     if (ya.has(f.id)) notas.push(el('span', { className: 'etiqueta-estado cargada', textContent: 'cargada' }));
     if (!f.disponible) notas.push(el('span', { className: 'etiqueta-estado', textContent: 'no disponible', title: f.motivo ?? '' }));
-    contenedor.append(el('div', {},
-      el('label', { className: `opcion${usable ? '' : ' desactivada'}` }, casilla, f.nombre, ...notas),
-      usable ? filaArchivo(f) : null));
+    contenedor.append(el('label', { className: `opcion${usable ? '' : ' desactivada'}` }, casilla, f.nombre, ...notas));
   }
   actualizarBotones();
-}
-
-// Cada fuente puede cargar su archivo de ejemplo o uno elegido por la usuaria.
-function filaArchivo(f) {
-  const nombre = el('span', { className: 'nombre-archivo' });
-  const entrada = el('input', { type: 'file', hidden: true, accept: f.formato === 'XML' ? '.xml' : f.formato === 'CSV' ? '.csv' : '.json' });
-  const pintar = () => { const a = estado.archivos.get(f.id); nombre.textContent = a ? a.name : (f.hayArchivoPorDefecto ? 'archivo de ejemplo' : 'sin archivo'); };
-  entrada.addEventListener('change', () => {
-    const archivo = entrada.files[0];
-    if (archivo) { estado.archivos.set(f.id, archivo); document.querySelector(`input[name="fuente"][value="${f.id}"]`).checked = true; }
-    pintar(); actualizarBotones();
-  });
-  pintar();
-  return el('div', { className: 'archivo' },
-    el('label', { className: 'elegir' }, 'Elegir archivo…', entrada), nombre);
 }
 
 function actualizarBotones() {
@@ -141,31 +123,12 @@ function descargarInforme(r) {
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-function descargarTxt(nombre, texto) {
-  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
-  const a = el('a', { href: url, download: nombre });
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function enlaceTxt(nombre, texto) {
-  const url = URL.createObjectURL(new Blob([texto], { type: 'text/plain;charset=utf-8' }));
-  const enlace = el('a', { className: 'descargar', href: url, download: nombre, textContent: `Descargar ${nombre}` });
-  setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-  return enlace;
-}
-
 function tarjeta(r) {
   const nodo = el('article', { className: 'fuente' },
     el('h3', {}, r.nombre ?? r.fuente, el('span', { className: `estado ${r.estado}`, textContent: ETIQUETAS[r.estado] ?? r.estado })),
     el('p', { className: 'mensaje', textContent: r.mensaje ?? '' }));
   const s = r.resumen;
   if (s) {
-    if (r.entrega) nodo.append(el('p', { className: 'mensaje' },
-      'TXT generados: ', enlaceTxt(`Datos_${r.fuente}.txt`, r.entrega.datosTxt), ' · ',
-      enlaceTxt(`Informe_${r.fuente}.txt`, r.entrega.informeTxt)));
     nodo.append(el('p', { className: 'cifras' },
       [['Leídas', s.leidos], ['Cargadas', s.cargados], ['Rechazadas', s.rechazados], ['Duplicadas', s.duplicados], ['Con reparaciones', s.con_reparaciones], ['Con avisos', s.con_avisos]]
         .map(([n, v]) => el('span', {}, `${n}: `, el('b', { textContent: String(v) })))));
@@ -194,20 +157,10 @@ async function cargar(evento) {
   estado.ocupado = true; actualizarBotones();
   mostrarMensaje('Cargando…');
   try {
-    const fuentes = [];
-    for (const id of ids) {
-      const archivo = estado.archivos.get(id);
-      if (archivo && archivo.size > MAX_BYTES) throw new Error(`"${archivo.name}" supera los 10 MB.`);
-      fuentes.push({ fuente: id, ...(archivo ? { contenido: await archivo.text() } : {}) });
-    }
-    const { resultados, estado: nuevo } = await api('POST', '/api/carga', { fuentes });
+    const fuentes = ids.map(fuente => ({ fuente }));
+    const mostrarSelenium = $('selenium-visible').checked;
+    const { resultados, estado: nuevo } = await api('POST', '/api/carga', { fuentes, mostrarSelenium });
     estado.almacen = nuevo;
-    estado.archivos.clear();
-    for (const resultado of resultados) {
-      if (resultado.estado !== 'cargada' || !resultado.entrega) continue;
-      descargarTxt(`Datos_${resultado.fuente}.txt`, resultado.entrega.datosTxt);
-      descargarTxt(`Informe_${resultado.fuente}.txt`, resultado.entrega.informeTxt);
-    }
     mostrar(...resultados.map(tarjeta));
   } catch (e) {
     mostrarMensaje(`No se pudo completar la carga: ${e.message}`, 'mensaje');
@@ -218,7 +171,6 @@ async function cargar(evento) {
 }
 
 function cancelar() {
-  estado.archivos.clear();
   $('confirmar').hidden = true;
   mostrar(); pintarFuentes();
 }

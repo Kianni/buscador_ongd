@@ -1,4 +1,4 @@
-// A subset of Entidad from data/global_schema.py; the complete entity requires more fields.
+// A subset of Entidad from db/global_schema.py; the complete entity requires more fields.
 import { LocalizedError } from './i18n.js';
 export const AMBITOS = Object.freeze([
   'MAYORES', 'DISCAPACIDAD', 'SALUD_MENTAL', 'INFANCIA_Y_JUVENTUD',

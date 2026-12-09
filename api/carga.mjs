@@ -1,8 +1,10 @@
 // Lógica de carga: extraer -> validar -> subir al almacén. Independiente del servidor HTTP.
 import { fuentePorId, leerArchivoPorDefecto } from './fuentes.mjs';
+import { mkdir, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import { problemasDeEntidad } from './validar.mjs';
 import { ErrorAlmacen } from './almacen-memoria.mjs';
-import { aTsv, textoInforme } from '../scripts/exportar-entrega.mjs';
+import { aTsv, textoInforme } from '../tools/exportar-entrega.mjs';
 
 // Estados de cada fuente en la respuesta:
 //   cargada | ya_cargada | no_disponible | error_datos | error_almacen | desconocida
@@ -28,13 +30,15 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {})
 
   let resultado;
   try {
-    const opcionesExtractor = fuente.id === 'CAN'
+    const opcionesExtractor = fuente.id === 'CAT'
+      ? { headless: !opciones.mostrarSelenium }
+      : fuente.id === 'CAN'
       ? {
-        clasificarAmbitos: opciones.clasificarAmbitosCanarias,
+        headless: !opciones.mostrarSelenium,
         ...(opciones.geocodificarLocalizacion ? { geocodificar: true } : {}),
       }
       : fuente.id === 'CV' && opciones.geocodificarLocalizacion
-        ? { geocodificar: true }
+        ? { geocodificar: true, headless: !opciones.mostrarSelenium }
         : undefined;
     resultado = await fuente.extraer(texto, opcionesExtractor);
   }
@@ -76,7 +80,17 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {})
   try {
     const subida = await almacen.cargar(fuente.id, validas);
     yaCargadas.add(fuente.id);
-    return { ...base, estado: 'cargada', mensaje: `${validas.length} entidades cargadas.`, resumen: informe.resumen, subida, informe, entrega };
+    const dirSalida = opciones.dirSalida ?? path.resolve('data/output/entrega');
+    await mkdir(dirSalida, { recursive: true });
+    const archivos = {
+      datos: path.join(dirSalida, `Datos_${fuente.id}.txt`),
+      informe: path.join(dirSalida, `Informe_${fuente.id}.txt`),
+    };
+    await Promise.all([
+      writeFile(archivos.datos, entrega.datosTxt, 'utf8'),
+      writeFile(archivos.informe, entrega.informeTxt, 'utf8'),
+    ]);
+    return { ...base, estado: 'cargada', mensaje: `${validas.length} entidades cargadas. Los TXT se han guardado en output.`, resumen: informe.resumen, subida, informe, archivos };
   } catch (e) {
     if (e instanceof ErrorAlmacen && e.codigo === 'FUENTE_YA_CARGADA') {
       yaCargadas.add(fuente.id);
@@ -99,7 +113,7 @@ export async function cargarFuentes(almacen, peticion, dirDatos, opciones = {}) 
   const resultados = [];
   for (const item of lista) {
     if (!item || typeof item.fuente !== 'string') throw new ErrorPeticion('Cada elemento de "fuentes" necesita el campo "fuente".');
-    resultados.push(await cargarUna(almacen, item, dirDatos, yaCargadas, opciones));
+    resultados.push(await cargarUna(almacen, item, dirDatos, yaCargadas, { ...opciones, mostrarSelenium: peticion.mostrarSelenium === true }));
   }
   return { resultados, estado: await almacen.estado() };
 }

@@ -1,10 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { extraerCAN } from '../scripts/canarias/extractor.mjs';
-import { crearGeocodificador, mismoMunicipio, coordenadasValidas } from '../scripts/canarias/geocodificador.mjs';
+import { extraerCAN } from '../extractors/canarias/extractor.mjs';
+import { crearGeocodificador, mismoMunicipio, coordenadasValidas } from '../extractors/canarias/geocodificador.mjs';
 import { problemasDeEntidad } from '../api/validar.mjs';
 
 const filaBase = {
@@ -56,7 +53,6 @@ async function extraerConStub(opciones = {}, filas) {
     buscarCoordenadas: buscar,
     buscarCodigoPostal: buscarCp,
     fetchFn,
-    rutaCache: null,
   });
   return extraerCAN(contenidoDe(...(filas ?? [])), { geocodificar: true, geocodificador });
 }
@@ -124,47 +120,6 @@ test('una altitud no válida se rechaza', async () => {
 
   assert.equal(entidades.length, 0);
   assert.match(informe.rechazados[0].motivo, /altitud válida/);
-});
-
-test('la caché evita repetir la búsqueda en ejecuciones posteriores', async () => {
-  const raiz = mkdtempSync(path.join(tmpdir(), 'can-geo-'));
-  const rutaCache = path.join(raiz, 'cache.json');
-  try {
-    const primero = crearStub();
-    const geocodificadorUno = await crearGeocodificador({
-      buscarCoordenadas: primero.buscar, buscarCodigoPostal: primero.buscarCp, fetchFn: primero.fetchFn, rutaCache,
-    });
-    await extraerCAN(contenidoDe(), { geocodificar: true, geocodificador: geocodificadorUno });
-    await geocodificadorUno.cerrar();
-    assert.ok(readFileSync(rutaCache, 'utf8').includes('35011'));
-
-    const segundo = crearStub({ buscarCoordenadas: async () => { throw new Error('no debería buscar'); } });
-    const geocodificadorDos = await crearGeocodificador({
-      buscarCoordenadas: segundo.buscar, buscarCodigoPostal: segundo.buscarCp, fetchFn: segundo.fetchFn, rutaCache,
-    });
-    const { entidades, informe } = await extraerCAN(contenidoDe(), {
-      geocodificar: true, geocodificador: geocodificadorDos,
-    });
-    await geocodificadorDos.cerrar();
-    assert.equal(entidades[0].codigo_postal, '35011');
-    assert.equal(informe.geolocalizacion[0].desdeCache, true);
-  } finally {
-    rmSync(raiz, { recursive: true, force: true });
-  }
-});
-
-test('modo estricto sin caché rechaza todas las entidades', async () => {
-  const raiz = mkdtempSync(path.join(tmpdir(), 'can-geo-'));
-  const rutaCache = path.join(raiz, 'cache.json');
-  try {
-    const { entidades, informe } = await extraerCAN(contenidoDe(), {
-      exigirGeolocalizacion: true, rutaCache,
-    });
-    assert.equal(entidades.length, 0);
-    assert.match(informe.rechazados[0].motivo, /Sin geolocalización en caché/);
-  } finally {
-    rmSync(raiz, { recursive: true, force: true });
-  }
 });
 
 test('normalización de municipios y validación de coordenadas canarias', () => {
