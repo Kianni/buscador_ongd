@@ -2,25 +2,25 @@ Resumen:
 
 {
   "leidos": 12,
-  "cargados": 10,
-  "rechazados": 0,
+  "cargados": 8,
+  "rechazados": 2,
   "duplicados": 2,
-  "con_reparaciones": 13,
+  "con_reparaciones": 11,
   "con_avisos": 1,
-  "codigos_postales_obtenidos": 10,
+  "codigos_postales_obtenidos": 8,
   "codigos_postales_no_obtenidos": 0,
-  "coordenadas_obtenidas": 10,
+  "coordenadas_obtenidas": 8,
   "coordenadas_no_obtenidas": 0,
   "por_categoria": {
     "formato": {
       "rechazados": 0,
-      "reparados": 1,
+      "reparados": 0,
       "avisos": 0,
       "duplicados": 0
     },
     "faltante": {
-      "rechazados": 0,
-      "reparados": 12,
+      "rechazados": 2,
+      "reparados": 9,
       "avisos": 0,
       "duplicados": 0
     },
@@ -38,7 +38,7 @@ Resumen:
     },
     "semantico": {
       "rechazados": 0,
-      "reparados": 1,
+      "reparados": 3,
       "avisos": 0,
       "duplicados": 0
     }
@@ -49,195 +49,180 @@ Registros Reparados:
 
 [
   {
-    "fila": 2,
-    "id": "66",
-    "campo": "x_25830/y_25830",
-    "categoria": "formato",
-    "antes": "691303 4333847,00",
-    "despues": "691303 4333847",
-    "motivo": "Coma decimal sustituida por punto."
-  },
-  {
-    "fila": 8,
-    "id": "207",
+    "fila": 4,
+    "id": "269",
     "campo": "provincia",
     "categoria": "semantico",
-    "antes": "València/Valencia",
+    "antes": null,
+    "despues": "València/Valencia",
+    "motivo": "La provincia del origen no coincide con el prefijo 46 del código de municipio 46244; manda el código."
+  },
+  {
+    "fila": 6,
+    "id": "1008",
+    "campo": "provincia",
+    "categoria": "semantico",
+    "antes": "Castelló/Castellón",
     "despues": "Alacant/Alicante",
-    "motivo": "La provincia del origen no coincide con el prefijo 03 del código de municipio 03063; manda el código."
+    "motivo": "La provincia del origen no coincide con el prefijo 03 del código de municipio 03902; manda el código."
   },
   {
     "fila": 10,
-    "id": "1645",
-    "campo": "x_25830/y_25830",
-    "categoria": "faltante",
-    "antes": "715185 (vacío)",
-    "despues": "715185 4369513",
-    "motivo": "Coordenada no válida o ausente; recuperada del campo WKT."
+    "id": "1610",
+    "campo": "municipio",
+    "categoria": "semantico",
+    "antes": "Castellón de la Plana",
+    "despues": "Castelló de la Plana",
+    "motivo": "Variante en castellano del nombre oficial del municipio para el código 12040; se normaliza al nombre de referencia."
   },
   {
-    "id": "CV:1491",
+    "id": "CV:310",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "46002",
+    "despues": "46800",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   },
   {
-    "id": "CV:66",
+    "id": "CV:707",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "46825",
+    "despues": "46470",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   },
   {
-    "id": "CV:394",
+    "id": "CV:269",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "12006",
+    "despues": "46901",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   },
   {
-    "id": "CV:1616",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "46620",
-    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
-  },
-  {
-    "id": "CV:1120",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "46389",
-    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
-  },
-  {
-    "id": "CV:911",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "03570",
-    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
-  },
-  {
-    "id": "CV:207",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "03700",
-    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
-  },
-  {
-    "id": "CV:364",
+    "id": "CV:1560",
     "campo": "latitud_longitud",
     "categoria": "faltante",
     "antes": null,
-    "despues": "38.3701939, -0.4767133",
+    "despues": "40.2144722, -0.1715488",
     "motivo": "Coordenadas obtenidas mediante Selenium, siguiendo el flujo de geocodificación de Catalunya."
   },
   {
-    "id": "CV:364",
+    "id": "CV:1560",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "03015",
+    "despues": "12132",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   },
   {
-    "id": "CV:1645",
+    "id": "CV:1008",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "46960",
+    "despues": "03190",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   },
   {
-    "id": "CV:992",
+    "id": "CV:1160",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "46420",
+    "despues": "12003",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1610",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12003",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1368",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12600",
     "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
   }
 ]
 
 Registros Rechazados:
 
-[]
+[
+  {
+    "fila": 2,
+    "id": "1585",
+    "campo": "municipio",
+    "categoria": "faltante",
+    "motivo": "El nombre del municipio está vacío."
+  },
+  {
+    "fila": 8,
+    "id": "348",
+    "campo": "nombre",
+    "categoria": "faltante",
+    "motivo": "El nombre del centro está vacío."
+  }
+]
 
 Geolocalización:
 
 [
   {
-    "id": "CV:1491",
-    "consulta": "C/ Cuenca, nº 89, planta 1ª pta. 2, València, València/Valencia, España",
+    "id": "CV:310",
+    "consulta": "calle VALERIO CATULO, 1, Xàtiva, València/Valencia, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:66",
-    "consulta": "SAN ANTONIO, 20, Bicorp, València/Valencia, España",
+    "id": "CV:707",
+    "consulta": "SAN JUAN, 22, Massanassa, València/Valencia, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:394",
-    "consulta": "AVDA. DE ALCORA, 132 BAJO, Castelló de la Plana, Castelló/Castellón, España",
+    "id": "CV:269",
+    "consulta": "ALCALA GALIANO, 2, Torrent, València/Valencia, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:1616",
-    "consulta": "C/ TRINQUETE, 29, Ayora, València/Valencia, España",
+    "id": "CV:1560",
+    "consulta": "Avenida Sant Isidre Nº 55, Atzeneta del Maestrat, Castelló/Castellón, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:1120",
-    "consulta": "URB. MONTE TESORO 6, CALLE 1, Nº 2, Turís, València/Valencia, España",
+    "id": "CV:1008",
+    "consulta": "C/ CAÑADA DE PRAEZ, S/S, Pilar de la Horadada, Alacant/Alicante, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:911",
-    "consulta": "CALLE TRAMONTANA Nº 2, la Vila Joiosa/Villajoyosa, Alacant/Alicante, España",
+    "id": "CV:1160",
+    "consulta": "C/OBISPO SALINAS, 12-BAJO, Castelló de la Plana, Castelló/Castellón, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:207",
-    "consulta": "MARQUESA VALERO DE PALMA, 8, Dénia, Alacant/Alicante, España",
+    "id": "CV:1610",
+    "consulta": "AVDA TARREGA MONTEBLANCO, 43, Castelló de la Plana, Castelló/Castellón, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "CV:364",
-    "consulta": "Av. Antonio Ramos Carratalá, 17, Alacant/Alicante, España",
-    "estado": "ok",
-    "motivo": null,
-    "candidato": null
-  },
-  {
-    "id": "CV:1645",
-    "consulta": "Carretera Plá de Quart, Km 3, Aldaia, València/Valencia, España",
-    "estado": "ok",
-    "motivo": null,
-    "candidato": null
-  },
-  {
-    "id": "CV:992",
-    "consulta": "C/ LES DUNES Nº 9 ( EL PERELLO ), Sueca, València/Valencia, España",
+    "id": "CV:1368",
+    "consulta": "PDA. DE LA COVA, S/N, la Vall d'Uixó, Castelló/Castellón, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null

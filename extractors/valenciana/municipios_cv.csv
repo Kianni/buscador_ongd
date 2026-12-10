@@ -1,4 +1,4 @@
-codigo_ine,nombre,provincia_codigo
+codigo_ine,nombre,provincia_codigo,alias
 03002,Agost,03
 03004,Aigües,03
 03005,Albatera,03
@@ -107,7 +107,7 @@ codigo_ine,nombre,provincia_codigo
 12034,Càlig,12
 12036,Canet lo Roig,12
 12039,Castellnovo,12
-12040,Castelló de la Plana,12
+12040,Castelló de la Plana,12,Castellón de la Plana
 12041,Castillo de Villamalefa,12
 12043,Caudiel,12
 12046,Cirat,12

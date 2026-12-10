@@ -17,6 +17,7 @@ usa Selenium y servicios web (ver más abajo).
 - Se mapean `Discapacidad`, `Exclusión Social`, `Tercera Edad`, `Menores Y Juventud`, `Mujer`, `Voluntariado` y `Drogodependencia`. `Varios` se resuelve por subárea; si no hay equivalencia aprobada, la API intenta clasificarlo con IA y lo rechaza si no obtiene un ámbito válido. También se rechazan registros sin denominación o dirección.
 - `_U` y campos en blanco se tratan como ausentes. Nunca se copian como valores de teléfono, URL o dirección.
 - Los nombres de municipio y provincia son obligatorios. Si faltan, se rechaza la fila y se informa; no se inventa una localidad. La provincia canaria puede recuperarse del prefijo municipal `35` o `38`.
+- El municipio se contrasta con `municipios_can.csv` por nombre oficial, alias o cÃ³digo INE. Si hay una coincidencia, se normalizan el cÃ³digo, el nombre oficial y la provincia, y se registra la reparaciÃ³n.
 - La fuente no trae código postal, coordenadas ni correo electrónico. Sin `--geocodificar` se dejan a `null` y se cuentan en `sin_dato_en_origen`. Direcciones fuera del archipiélago no necesitan isla.
 - Los valores originales de área y subárea se conservan en `descripcion`; la URL o el teléfono que no se puedan validar se conservan con aviso.
 

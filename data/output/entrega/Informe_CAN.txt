@@ -3,22 +3,22 @@ Resumen:
 {
   "leidos": 12,
   "cargados": 6,
-  "rechazados": 4,
-  "duplicados": 2,
+  "rechazados": 5,
+  "duplicados": 1,
   "con_reparaciones": 6,
-  "con_avisos": 0,
+  "con_avisos": 1,
   "geolocalizadas": 6,
   "sin_geolocalizacion": 0,
   "por_categoria": {
     "formato": {
       "rechazados": 0,
-      "reparados": 6,
-      "avisos": 0,
+      "reparados": 10,
+      "avisos": 1,
       "duplicados": 0
     },
     "faltante": {
-      "rechazados": 1,
-      "reparados": 24,
+      "rechazados": 2,
+      "reparados": 18,
       "avisos": 0,
       "duplicados": 0
     },
@@ -32,12 +32,12 @@ Resumen:
       "rechazados": 0,
       "reparados": 0,
       "avisos": 0,
-      "duplicados": 2
+      "duplicados": 1
     },
     "semantico": {
       "rechazados": 3,
-      "reparados": 2,
-      "avisos": 0,
+      "reparados": 8,
+      "avisos": 1,
       "duplicados": 0
     }
   }
@@ -48,7 +48,223 @@ Registros Reparados:
 [
   {
     "fila": 1,
-    "id": "ERE2003CA00013",
+    "id": "ERE1987CA00001",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "35001",
+    "despues": "35016",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"Las Palmas de Gran Canaria\"."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "direccion_municipio_nombre",
+    "categoria": "semantico",
+    "antes": "Palmas de Gran Canaria (Las)",
+    "despues": "Las Palmas de Gran Canaria",
+    "motivo": "Nombre del municipio normalizado al nombre oficial de la tabla de referencia."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "pagina_web",
+    "categoria": "formato",
+    "antes": "www.sjdlaspalmas.es",
+    "despues": "http://www.sjdlaspalmas.es",
+    "motivo": "URL normalizada."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)928339080",
+    "despues": "928339080",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "35001",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.09973,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 1,
+    "id": "ERE1987CA00001",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -15.41343,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "38290",
+    "despues": "38028",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"Puerto de la Cruz\"."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "pagina_web",
+    "categoria": "formato",
+    "antes": "www.innovaprojectsocial.es",
+    "despues": "http://www.innovaprojectsocial.es",
+    "motivo": "URL normalizada."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)677257727",
+    "despues": "677257727",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "38400",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.41397,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -16.54867,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "35270",
+    "despues": "35031",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"Valsequillo de Gran Canaria\"."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)928686922",
+    "despues": "928686922",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "telefono_2",
+    "categoria": "formato",
+    "antes": "(34)649552621",
+    "despues": "649552621",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "35217",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 27.9959456,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 3,
+    "id": "ERE2017CA00013",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -15.4791141,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "35030",
+    "despues": "35004",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"Arrecife\"."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "telefono_1",
+    "categoria": "formato",
+    "antes": "(34)928802313",
+    "despues": "928802313",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "35500",
+    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "latitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": 28.96302,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": -13.54769,
+    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  },
+  {
+    "fila": 10,
+    "id": "ERE1994CA00005",
     "campo": "direccion_provincia_id/nombre",
     "categoria": "semantico",
     "antes": "99 Desconocida",
@@ -56,197 +272,62 @@ Registros Reparados:
     "motivo": "Provincia desconocida o marcador; recuperada del prefijo municipal canario."
   },
   {
-    "fila": 1,
-    "id": "ERE2003CA00013",
-    "campo": "telefono_1",
-    "categoria": "formato",
-    "antes": "(34)922584030",
-    "despues": "922584030",
-    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
-  },
-  {
-    "fila": 1,
-    "id": "ERE2003CA00013",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "38359",
-    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
-  },
-  {
-    "fila": 1,
-    "id": "ERE2003CA00013",
-    "campo": "latitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 28.4615547,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 1,
-    "id": "ERE2003CA00013",
-    "campo": "longitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": -16.4133777,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 2,
-    "id": "ERE2021TF00137",
+    "fila": 10,
+    "id": "ERE1994CA00005",
     "campo": "direccion_municipio_id",
     "categoria": "semantico",
-    "antes": "35030",
-    "despues": "38001",
-    "motivo": "Código municipal incompatible con la provincia; corregido mediante el nombre oficial del municipio en el registro."
-  },
-  {
-    "fila": 2,
-    "id": "ERE2021TF00137",
-    "campo": "telefono_1",
-    "categoria": "formato",
-    "antes": "(34)922579403",
-    "despues": "922579403",
-    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
-  },
-  {
-    "fila": 2,
-    "id": "ERE2021TF00137",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "38008",
-    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
-  },
-  {
-    "fila": 2,
-    "id": "ERE2021TF00137",
-    "campo": "latitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 28.4690201,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 2,
-    "id": "ERE2021TF00137",
-    "campo": "longitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": -16.2725457,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 4,
-    "id": "ERE2006CA00009",
-    "campo": "telefono_1",
-    "categoria": "formato",
-    "antes": "(34)922433500",
-    "despues": "922433500",
-    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
-  },
-  {
-    "fila": 4,
-    "id": "ERE2006CA00009",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "38710",
-    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
-  },
-  {
-    "fila": 4,
-    "id": "ERE2006CA00009",
-    "campo": "latitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 28.65,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 4,
-    "id": "ERE2006CA00009",
-    "campo": "longitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": -17.78333,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 7,
-    "id": "ERE2018CA00001",
-    "campo": "telefono_1",
-    "categoria": "formato",
-    "antes": "(34)922496118",
-    "despues": "922496118",
-    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
-  },
-  {
-    "fila": 7,
-    "id": "ERE2018CA00001",
-    "campo": "codigo_postal",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": "38130",
-    "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
-  },
-  {
-    "fila": 7,
-    "id": "ERE2018CA00001",
-    "campo": "latitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 28.5717918,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 7,
-    "id": "ERE2018CA00001",
-    "campo": "longitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": -16.1968039,
-    "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+    "antes": "38340",
+    "despues": "38033",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"San Andrés y Sauces\"."
   },
   {
     "fila": 10,
-    "id": "ERE2017CA00015",
+    "id": "ERE1994CA00005",
     "campo": "telefono_1",
     "categoria": "formato",
-    "antes": "(34)637737979",
-    "despues": "637737979",
+    "antes": "(34)922451547",
+    "despues": "922451547",
     "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
   },
   {
     "fila": 10,
-    "id": "ERE2017CA00015",
+    "id": "ERE1994CA00005",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "38202",
+    "despues": "38729",
     "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
   },
   {
     "fila": 10,
-    "id": "ERE2017CA00015",
+    "id": "ERE1994CA00005",
     "campo": "latitud",
     "categoria": "faltante",
     "antes": null,
-    "despues": 28.4897045,
+    "despues": 28.7991258,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
     "fila": 10,
-    "id": "ERE2017CA00015",
+    "id": "ERE1994CA00005",
     "campo": "longitud",
     "categoria": "faltante",
     "antes": null,
-    "despues": -16.3223836,
+    "despues": -17.7597941,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 11,
-    "id": "ERE2022TF00012",
+    "fila": 12,
+    "id": "ERE2025CA00002",
+    "campo": "direccion_municipio_id",
+    "categoria": "semantico",
+    "antes": "38001",
+    "despues": "38038",
+    "motivo": "Codigo municipal normalizado segun el municipio de referencia \"Santa Cruz de Tenerife\"."
+  },
+  {
+    "fila": 12,
+    "id": "ERE2025CA00002",
     "campo": "telefono_1",
     "categoria": "formato",
     "antes": "(34)628747191",
@@ -254,49 +335,77 @@ Registros Reparados:
     "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
   },
   {
-    "fila": 11,
-    "id": "ERE2022TF00012",
+    "fila": 12,
+    "id": "ERE2025CA00002",
+    "campo": "telefono_2",
+    "categoria": "formato",
+    "antes": "(34)628747191",
+    "despues": "628747191",
+    "motivo": "Prefijo o formato telefónico normalizado; se conserva solo si el resultado es válido."
+  },
+  {
+    "fila": 12,
+    "id": "ERE2025CA00002",
     "campo": "codigo_postal",
     "categoria": "faltante",
     "antes": null,
-    "despues": "38003",
+    "despues": "38111",
     "motivo": "Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas."
   },
   {
-    "fila": 11,
-    "id": "ERE2022TF00012",
+    "fila": 12,
+    "id": "ERE2025CA00002",
     "campo": "latitud",
     "categoria": "faltante",
     "antes": null,
-    "despues": 28.46824,
+    "despues": 28.426942,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 11,
-    "id": "ERE2022TF00012",
+    "fila": 12,
+    "id": "ERE2025CA00002",
     "campo": "longitud",
     "categoria": "faltante",
     "antes": null,
-    "despues": -16.25462,
+    "despues": -16.3068306,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
+  }
+]
+
+Registros Rechazados:
+
+[
+  {
+    "fila": 4,
+    "id": "ERE2000CA00003",
+    "campo": "area_nombre/subarea_nombre",
+    "categoria": "semantico",
+    "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
   },
   {
     "fila": 5,
-    "id": "ERE2009CA00012",
+    "id": "ERE2003CA00006",
     "campo": "area_nombre/subarea_nombre",
     "categoria": "semantico",
-    "motivo": "Área \"Varios\" con subárea C sin equivalencia aprobada. No existe una regla determinista para esta combinación."
+    "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
   },
   {
     "fila": 6,
-    "id": "ERE2026CA00016",
+    "id": "ERE2021TF00037",
     "campo": "denominacion",
     "categoria": "faltante",
     "motivo": "Falta la denominación; el nombre es obligatorio para la búsqueda."
   },
   {
-    "fila": 8,
-    "id": "ERE2004CA00006",
+    "fila": 7,
+    "id": "ERE2013CA00001",
+    "campo": "direccion_municipio_id/nombre",
+    "categoria": "faltante",
+    "motivo": "Falta el código o el nombre de municipio; no se inventa una localidad."
+  },
+  {
+    "fila": 11,
+    "id": "ERE2019TF00044",
     "campo": "area_nombre/subarea_nombre",
     "categoria": "semantico",
     "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
@@ -307,43 +416,43 @@ Geolocalización:
 
 [
   {
-    "id": "ERE2003CA00013",
-    "consulta": "Calle Real, 132, Tacoronte, Santa Cruz de Tenerife, España",
+    "id": "ERE1987CA00001",
+    "consulta": "Ctra Carretera Ciudad San Juan De Dios, 1, Las Palmas de Gran Canaria, Las Palmas, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "ERE2021TF00137",
-    "consulta": "Calle Hero, 19, Santa Cruz de Tenerife, España",
+    "id": "ERE2025CA00006",
+    "consulta": "Avda Archipiélago Canario, 19, 3 A, Puerto de la Cruz, Santa Cruz de Tenerife, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "ERE2006CA00009",
-    "consulta": "Calle Behahore, 4, Breña Alta, Santa Cruz de Tenerife, España",
+    "id": "ERE2017CA00013",
+    "consulta": "Urb Los Almendros, 64, Valsequillo de Gran Canaria, Las Palmas, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "ERE2018CA00001",
-    "consulta": "Calle Cristobal, 114, Matanza de Acentejo (La), Santa Cruz de Tenerife, España",
+    "id": "ERE2007CA00011",
+    "consulta": "Calle Méjico, 5, 1 F, Arrecife, Las Palmas, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "ERE2017CA00015",
-    "consulta": "Calle Maya, 20, Laguna (La), Santa Cruz de Tenerife, España",
+    "id": "ERE1994CA00005",
+    "consulta": "Calle Bermúdez, 21, San Andrés y Sauces, Santa Cruz de Tenerife, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
   },
   {
-    "id": "ERE2022TF00012",
-    "consulta": "Calle Alcalde Garcia Ramos, 6, 11 D 2, Santa Cruz de Tenerife, España",
+    "id": "ERE2025CA00002",
+    "consulta": "Calle Tano, 27, Santa Cruz de Tenerife, España",
     "estado": "ok",
     "motivo": null,
     "candidato": null
@@ -355,44 +464,50 @@ Registros Duplicados:
 [
   {
     "fila": 9,
-    "id": "ERE2018CA00001",
-    "nombre": "Vida Con Salud Asoc Sociaocultural",
-    "fila_original": 7,
+    "id": "ERE2017CA00013",
+    "nombre": "Asociacion Mesumaria",
+    "fila_original": 3,
     "categoria": "duplicado",
     "tipo": "idéntico",
-    "accion": "Se conserva la fila seleccionada (7)."
-  },
-  {
-    "fila": 12,
-    "id": "ERE2022TF00012",
-    "nombre": "Asoc Afamca - Tenerife (asociacion De La Familia Canaria)",
-    "fila_original": 11,
-    "categoria": "duplicado",
-    "tipo": "idéntico",
-    "accion": "Se conserva la fila seleccionada (11)."
+    "accion": "Se conserva la fila seleccionada (3)."
   }
 ]
 
 Avisos:
 
-[]
+[
+  {
+    "fila": 2,
+    "id": "ERE2025CA00006",
+    "campo": "direccion_isla_id",
+    "categoria": "semantico",
+    "mensaje": "La isla de origen (GC) no corresponde a la provincia del municipio oficial (Santa Cruz de Tenerife)."
+  },
+  {
+    "fila": 8,
+    "id": "ERE2007CA00011",
+    "campo": "telefono_2",
+    "categoria": "formato",
+    "mensaje": "No se puede validar el teléfono; se conserva el original \"(34)63979131\"."
+  }
+]
 
 Marcadores sin dato:
 
 {
-  "direccion_complemento": 8,
+  "direccion_complemento": 7,
   "direccion_provincia_id": 1,
   "direccion_provincia_nombre": 1,
-  "direccion_municipio_nombre": 0,
+  "direccion_municipio_nombre": 1,
   "direccion_isla_id": 0,
   "direccion_isla_nombre": 0,
   "telefono_1": 0,
-  "telefono_2": 12,
-  "pagina_web": 12,
+  "telefono_2": 8,
+  "pagina_web": 7,
   "area_id": 0,
   "area_nombre": 0,
-  "subarea_id": 6,
-  "subarea_nombre": 6
+  "subarea_id": 8,
+  "subarea_nombre": 8
 }
 
 Campos vacíos:

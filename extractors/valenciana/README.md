@@ -50,7 +50,7 @@ El mapping completo está en `Mappings_CV_ComunitatValenciana.docx`.
 
 - **Clave:** `cod_entidad = "CV:" + id` (el `id` es único; `ni_centro` se repite en 13 casos).
 - **Provincia:** se deduce de los 2 primeros dígitos del código de municipio (03, 12 o 46); si el texto de la fuente no coincide, manda el código.
-- **Municipio:** `municipios_cv.csv` (333 municipios, derivada del propio CSV completo, donde código y nombre son 1 a 1). Si el nombre no corresponde al código, el registro se rechaza.
+- **Municipio:** `municipios_cv.csv` (333 municipios; puede incluir alias por código en la columna opcional `alias`). Si el nombre no coincide con el nombre oficial ni con un alias configurado, el registro se rechaza.
 - **Coordenadas:** UTM 30N (EPSG:25830) → WGS84. Coma decimal se corrige; si x/y faltan se recuperan del campo `WKT`; marcadores como `9999999` quedan en `null`.
 - **Ámbito:** desde `sector`. Un sector desconocido deja `ambito: null` con aviso.
 - **Contacto:** teléfonos y correos válidos unidos con `, ` (coma y espacio).

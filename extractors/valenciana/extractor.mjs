@@ -174,12 +174,15 @@ export function cargarMunicipios(
 
   const i = nombre => cabecera.indexOf(nombre);
   const mapa = new Map();
+  mapa.aliases = new Map();
 
   for (const f of datos) {
-    mapa.set(
-      f[i('codigo_ine')].trim(),
-      f[i('nombre')].trim()
-    );
+    const codigo = (f[i('codigo_ine')] ?? '').trim();
+    const nombre = (f[i('nombre')] ?? '').trim();
+    if (!codigo || !nombre) continue;
+    mapa.set(codigo, nombre);
+    const alias = i('alias') >= 0 ? (f[i('alias')] ?? '').trim() : '';
+    if (alias) mapa.aliases.set(codigo, new Set([clave(alias)]));
   }
 
   return mapa;
@@ -586,7 +589,7 @@ export async function extraerCV(textoCsv, opciones = {}) {
       r.cod_ine_mun ?? ''
     ).trim();
 
-    const municipio = limpiar(r.municipio);
+    let municipio = limpiar(r.municipio);
 
     if (!/^\d{5}$/.test(codigoIne)) {
       return rechazar(
@@ -615,8 +618,24 @@ export async function extraerCV(textoCsv, opciones = {}) {
 
     const esperado = municipios.get(codigoIne);
 
+    const aliasAceptado =
+      esperado !== undefined &&
+      municipios.aliases?.get(codigoIne)?.has(clave(municipio));
+
+    if (aliasAceptado) {
+      reparar(
+        'municipio',
+        municipio,
+        esperado,
+        `Variante en castellano del nombre oficial del municipio para el código ${codigoIne}; se normaliza al nombre de referencia.`,
+        'semantico'
+      );
+      municipio = esperado;
+    }
+
     if (
       esperado !== undefined &&
+      !aliasAceptado &&
       clave(esperado) !== clave(municipio)
     ) {
       return rechazar(

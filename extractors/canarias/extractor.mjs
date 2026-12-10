@@ -233,20 +233,45 @@ const normalizarMunicipio = valor => String(valor ?? '')
   .toUpperCase()
   .replace(/[^A-Z0-9]/g, '');
 
-function construirIndiceMunicipios(filas) {
+function parsearLineaCsv(linea) {
+  const columnas = [];
+  let campo = '';
+  let entreComillas = false;
+  for (let i = 0; i < linea.length; i++) {
+    const caracter = linea[i];
+    if (caracter === '"') {
+      if (entreComillas && linea[i + 1] === '"') { campo += '"'; i++; }
+      else entreComillas = !entreComillas;
+    } else if (caracter === ',' && !entreComillas) {
+      columnas.push(campo); campo = '';
+    } else campo += caracter;
+  }
+  columnas.push(campo);
+  return columnas;
+}
+
+function cargarIndiceMunicipios(ruta = path.join(path.dirname(fileURLToPath(import.meta.url)), 'municipios_can.csv')) {
+  const lineas = fs.readFileSync(ruta, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
+  const cabeceras = parsearLineaCsv(lineas.shift() ?? '').map(c => c.trim());
+  const indice = nombre => cabeceras.indexOf(nombre);
   const porNombre = new Map();
   const porCodigo = new Map();
-  for (const fila of filas) {
-    const codigo = texto(fila.direccion_municipio_id);
-    const nombre = texto(fila.direccion_municipio_nombre);
-    const provincia = texto(fila.direccion_provincia_id);
-    if (!codigo || !nombre || !provincia || !/^\d{5}$/.test(codigo)) continue;
-    if (codigo.slice(0, 2) !== provincia || !PROVINCIAS_CANARIAS[provincia]) continue;
-    const clave = normalizarMunicipio(nombre);
-    if (!clave) continue;
+  for (const linea of lineas) {
+    if (!linea.trim()) continue;
+    const columnas = parsearLineaCsv(linea);
+    const codigo = (columnas[indice('codigo_ine')] ?? '').trim();
+    const nombre = (columnas[indice('nombre')] ?? '').trim();
+    const provincia = (columnas[indice('provincia_codigo')] ?? '').trim();
+    if (!/^\d{5}$/.test(codigo) || !nombre || !PROVINCIAS_CANARIAS[provincia] || codigo.slice(0, 2) !== provincia) continue;
     const entrada = { codigo, nombre, provincia };
-    if (!porNombre.has(clave)) porNombre.set(clave, entrada);
-    if (!porCodigo.has(codigo)) porCodigo.set(codigo, entrada);
+    porCodigo.set(codigo, entrada);
+    const aliasTexto = columnas[indice('alias')] ?? '';
+    for (const variante of [nombre, ...aliasTexto.split(',').map(a => a.trim()).filter(Boolean)]) {
+      const clave = normalizarMunicipio(variante);
+      if (!clave) continue;
+      const anterior = porNombre.get(clave);
+      porNombre.set(clave, anterior && anterior.codigo !== codigo ? null : entrada);
+    }
   }
   return { porNombre, porCodigo };
 }
@@ -304,35 +329,49 @@ function municipioYProvincia(fila, numeroFila, informe, reparados, id, indiceMun
     return null;
   }
 
-  if (codigoLocalidad.slice(0, 2) !== codigoProvincia && indiceMunicipios) {
-    const islaId = texto(fila.direccion_isla_id)?.toUpperCase() ?? '';
-    const provinciaIsla = PROVINCIA_POR_ISLA[islaId] ?? null;
+  if (indiceMunicipios) {
     const porNombre = indiceMunicipios.porNombre.get(normalizarMunicipio(nombreLocalidad));
     const porCodigo = indiceMunicipios.porCodigo.get(codigoLocalidad);
-
-    if (porNombre && porNombre.provincia === codigoProvincia && (!provinciaIsla || provinciaIsla === codigoProvincia)) {
-      reparados.push({
-        fila: numeroFila, id, campo: 'direccion_municipio_id',
-        categoria: 'semantico',
-        antes: codigoLocalidad,
-        despues: porNombre.codigo,
-        motivo: 'Código municipal incompatible con la provincia; corregido mediante el nombre oficial del municipio en el registro.',
-      });
-      codigoLocalidad = porNombre.codigo;
-    } else if (
-      porCodigo &&
-      normalizarMunicipio(porCodigo.nombre) === normalizarMunicipio(nombreLocalidad) &&
-      (!provinciaIsla || provinciaIsla === porCodigo.provincia)
-    ) {
-      reparados.push({
-        fila: numeroFila, id, campo: 'direccion_provincia_id/nombre',
-        categoria: 'semantico',
-        antes: `${codigoProvincia} ${nombreProvincia}`,
-        despues: `${porCodigo.provincia} ${PROVINCIAS_CANARIAS[porCodigo.provincia]}`,
-        motivo: 'Provincia incompatible con el municipio y la isla; corregida según el código y nombre municipal.',
-      });
-      codigoProvincia = porCodigo.provincia;
-      nombreProvincia = PROVINCIAS_CANARIAS[porCodigo.provincia];
+    const oficial = porNombre || porCodigo;
+    if (oficial) {
+      if (codigoLocalidad !== oficial.codigo) {
+        reparados.push({
+          fila: numeroFila, id, campo: 'direccion_municipio_id', categoria: 'semantico',
+          antes: codigoLocalidad, despues: oficial.codigo,
+          motivo: `Codigo municipal normalizado segun el municipio de referencia "${oficial.nombre}".`,
+        });
+      }
+      if (normalizarMunicipio(nombreLocalidad) !== normalizarMunicipio(oficial.nombre)) {
+        reparados.push({
+          fila: numeroFila, id, campo: 'direccion_municipio_nombre', categoria: 'semantico',
+          antes: nombreLocalidad, despues: oficial.nombre,
+          motivo: 'Nombre del municipio normalizado al nombre oficial de la tabla de referencia.',
+        });
+      }
+      if (codigoProvincia !== oficial.provincia || nombreProvincia !== PROVINCIAS_CANARIAS[oficial.provincia]) {
+        reparados.push({
+          fila: numeroFila, id, campo: 'direccion_provincia_id/nombre', categoria: 'semantico',
+          antes: `${codigoProvincia} ${nombreProvincia}`,
+          despues: `${oficial.provincia} ${PROVINCIAS_CANARIAS[oficial.provincia]}`,
+          motivo: 'Provincia normalizada segun el municipio oficial de referencia.',
+        });
+      }
+      const islaId = texto(fila.direccion_isla_id)?.toUpperCase() ?? '';
+      const provinciaIsla = PROVINCIA_POR_ISLA[islaId];
+      if (provinciaIsla && provinciaIsla !== oficial.provincia) {
+        informe.avisos.push({
+          fila: numeroFila, id, campo: 'direccion_isla_id', categoria: 'semantico',
+          mensaje: `La isla de origen (${islaId}) no corresponde a la provincia del municipio oficial (${PROVINCIAS_CANARIAS[oficial.provincia]}).`,
+        });
+      }
+      codigoLocalidad = oficial.codigo;
+      codigoProvincia = oficial.provincia;
+      nombreProvincia = PROVINCIAS_CANARIAS[oficial.provincia];
+      return {
+        codigo: codigoLocalidad,
+        nombre: oficial.nombre,
+        en_provincia: { codigo: codigoProvincia, nombre: nombreProvincia },
+      };
     }
   }
 
@@ -410,7 +449,7 @@ export async function extraerCAN(contenido, opciones = {}) {
       filas.map((row, index) => [row, index + 1]),
     );
 
-    const indiceMunicipios = construirIndiceMunicipios(filas);
+    const indiceMunicipios = cargarIndiceMunicipios();
 
     for (const [indice, fila] of filas.entries()) {
       const numeroFila = indice + 1;
