@@ -1,4 +1,4 @@
-cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	altitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
+cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
 CAN:ERE2003CA00013	Asociacion De Mayores Viñatigos Centenarios	MAYORES	Calle Real, 132	38359	-16.4133777	28.4615547	776	Área de origen: Tercera Edad	922584030		38430	Tacoronte	38	Santa Cruz de Tenerife
 CAN:ERE2021TF00137	Asociación Sociocultural De Mujeres Para La Integración De Tenerife Asmite	MUJER	Calle Hero, 19	38008	-16.2725457	28.4690201	145	Área de origen: Mujer	922579403		38001	Santa Cruz de Tenerife	38	Santa Cruz de Tenerife
 CAN:ERE2006CA00009	Asociacion Padisbalta	VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA	Calle Behahore, 4	38710	-17.78333	28.65	324	Área de origen: Voluntariado	922433500		38080	Breña Alta	38	Santa Cruz de Tenerife

@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extraerCAN } from '../extractors/canarias/extractor.mjs';
 import { crearGeocodificador, mismoMunicipio, coordenadasValidas } from '../extractors/canarias/geocodificador.mjs';
-import { problemasDeEntidad } from '../api/validar.mjs';
 
 const filaBase = {
   nif: 'G00000001',
@@ -32,32 +31,24 @@ const contenidoDe = (...filas) => JSON.stringify(filas.length ? filas : [filaBas
 function crearStub({
   coordenadas = { latitud: 28.1235, longitud: -15.4363, consulta: 'Calle Mayor 10, Palmas de Gran Canaria (Las), Las Palmas, España' },
   codigoPostal = '35011',
-  altitud = 62,
   buscarCoordenadas,
   buscarCodigoPostal,
 } = {}) {
   const buscar = buscarCoordenadas ?? (async () => coordenadas);
   const buscarCp = buscarCodigoPostal ?? (async () => codigoPostal);
-  const fetchFn = async url => {
-    if (url.startsWith('https://api.open-meteo.com')) {
-      return new Response(JSON.stringify({ elevation: [altitud] }), { status: 200 });
-    }
-    throw new Error(`URL inesperada: ${url}`);
-  };
-  return { buscar, buscarCp, fetchFn };
+  return { buscar, buscarCp };
 }
 
 async function extraerConStub(opciones = {}, filas) {
-  const { buscar, buscarCp, fetchFn } = crearStub(opciones);
+  const { buscar, buscarCp } = crearStub(opciones);
   const geocodificador = await crearGeocodificador({
     buscarCoordenadas: buscar,
     buscarCodigoPostal: buscarCp,
-    fetchFn,
   });
   return extraerCAN(contenidoDe(...(filas ?? [])), { geocodificar: true, geocodificador });
 }
 
-test('la geolocalización resuelve código postal, coordenadas y altitud sin dejar nulos', async () => {
+test('la geolocalización resuelve código postal y coordenadas', async () => {
   const { entidades, informe } = await extraerConStub();
 
   assert.equal(entidades.length, 1);
@@ -65,17 +56,15 @@ test('la geolocalización resuelve código postal, coordenadas y altitud sin dej
   assert.equal(entidad.codigo_postal, '35011');
   assert.equal(entidad.latitud, 28.1235);
   assert.equal(entidad.longitud, -15.4363);
-  assert.equal(entidad.altitud, 62);
   assert.deepEqual(informe.rechazados, []);
   assert.equal(informe.resumen.geolocalizadas, 1);
   assert.equal(informe.sin_dato_en_origen.codigo_postal, 0);
   assert.equal(informe.sin_dato_en_origen.longitud_latitud, 0);
-  assert.equal(informe.sin_dato_en_origen.altitud, 0);
   assert.equal(informe.geolocalizacion[0].estado, 'ok');
   assert.ok(informe.geolocalizacion[0].consulta.includes('Palmas de Gran Canaria'));
   assert.deepEqual(
-    informe.reparados.filter(r => ['codigo_postal', 'latitud', 'longitud', 'altitud'].includes(r.campo)).map(r => r.campo),
-    ['codigo_postal', 'latitud', 'longitud', 'altitud'],
+    informe.reparados.filter(r => ['codigo_postal', 'latitud', 'longitud'].includes(r.campo)).map(r => r.campo),
+    ['codigo_postal', 'latitud', 'longitud'],
   );
 });
 
@@ -115,31 +104,10 @@ test('sin código postal válido de Selenium la entidad se rechaza', async () =>
   assert.match(sinCp.informe.rechazados[0].motivo, /código postal válido/);
 });
 
-test('una altitud no válida se rechaza', async () => {
-  const { entidades, informe } = await extraerConStub({ altitud: null });
-
-  assert.equal(entidades.length, 0);
-  assert.match(informe.rechazados[0].motivo, /altitud válida/);
-});
-
 test('normalización de municipios y validación de coordenadas canarias', () => {
   assert.equal(mismoMunicipio('Palmas de Gran Canaria (Las)', 'Las Palmas de Gran Canaria'), true);
   assert.equal(mismoMunicipio('Palmas de Gran Canaria (Las)', 'Telde'), false);
   assert.equal(coordenadasValidas(28.1235, -15.4363), true);
   assert.equal(coordenadasValidas(40.4168, -3.7038), false);
   assert.equal(coordenadasValidas(Number.NaN, -15.4), false);
-});
-
-test('el validador del esquema acepta altitud válida y rechaza valores fuera de rango', () => {
-  const entidad = {
-    cod_entidad: 'CAN:1', nombre: 'X', ambito: 'DISCAPACIDAD', direccion: null,
-    codigo_postal: '35011', longitud: -15.4363, latitud: 28.1235, altitud: 62,
-    descripcion: null, contacto: null, url: null,
-    en_localidad: {
-      codigo: '35016', nombre: 'Las Palmas de Gran Canaria',
-      en_provincia: { codigo: '35', nombre: 'Las Palmas' },
-    },
-  };
-  assert.deepEqual(problemasDeEntidad(entidad, 'CAN'), []);
-  assert.ok(problemasDeEntidad({ ...entidad, altitud: 20000 }, 'CAN').some(p => /altitud/.test(p)));
 });

@@ -45,7 +45,7 @@ Botones: «Cargar» (cada fuente solo una vez; una segunda carga se rechaza) y �
 | Extractor Cataluña + mapping | `extractors/catalunya/extractor.js` |
 | Extractor Comunitat Valenciana + mapping | `extractors/valenciana/extractor.mjs`, `extractors/valenciana/README.md` |
 | Extractor Canarias + mapping | `extractors/canarias/extractor.mjs`, `extractors/canarias/README.md` |
-| Geolocalización de Canarias (Selenium + CartoCiudad + altitud) | `extractors/canarias/geocodificador.mjs` |
+| Geolocalización de Canarias (Selenium ) | `extractors/canarias/geocodificador.mjs` |
 | Validación antes de guardar | `api/validar.mjs` |
 | API (`/api/fuentes`, `/api/carga`, `/api/almacen`) | `api/server.mjs`, `api/README.md` |
 | Esquema de la base de datos | `db/schema.sql` |
@@ -76,8 +76,7 @@ geolocalización de Canarias antes de abrir la aplicación, también puedes ejec
 node extractors/canarias/extractor.mjs --geocodificar
 ```
 
-Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia con
-CartoCiudad y obtiene la altitud de Open-Meteo. Las consultas de Selenium se repiten en cada carga.
+Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia. Las consultas de Selenium se repiten en cada carga.
 Si no se obtienen CP y coordenadas
 válidos, el registro se rechaza y el informe explica el motivo.
 

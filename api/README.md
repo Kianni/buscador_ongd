@@ -24,6 +24,6 @@ Respuesta de carga: por fuente `estado` = `cargada`, `ya_cargada`, `no_disponibl
 
 - **Doble carga**: se comprueba antes de extraer y la base de datos lo impone con una clave primaria en `carga_fuente` (`FUENTE_YA_CARGADA`). Es atómico: si algo falla no queda nada a medias ni la fuente bloqueada.
 - **Regla de datos**: se repara solo si el resultado queda válido; si no, se conserva el original y se informa.
-- Antes de subir se valida cada entidad contra el esquema (prefijo de fuente, enum Ámbito, coordenadas, altitud, localidad y provincia).
+- Antes de subir se valida cada entidad contra el esquema (prefijo de fuente, enum Ámbito, coordenadas, localidad y provincia).
 - **Canarias**: usa `data/input/datos-abiertos-csv-segundo-trimestre26.json`. `_U` y valores en blanco se tratan como ausentes. El ámbito se asigna con reglas deterministas por área y, para `Varios` y ciertos casos de `Voluntariado`, por la pareja exacta de área y `subarea_id`. Las parejas sin regla se rechazan; no se usa IA.
 - **Geolocalización**: al cargar Canarias o Comunitat Valenciana, la API usa Selenium para completar los códigos postales y las coordenadas ausentes. Cada consulta se realiza en cada carga y no se guardan sus resultados. Está activa por defecto; `GEOCODIFICAR_LOCALIZACION=0` la desactiva. Si no se logra completar un criterio obligatorio, el registro se rechaza y el informe indica el campo que falta.

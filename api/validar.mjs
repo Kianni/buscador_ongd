@@ -22,7 +22,6 @@ export function problemasDeEntidad(e, prefijo) {
   for (const campo of ['direccion', 'codigo_postal', 'descripcion', 'contacto', 'url']) if (!opcional(e[campo])) p.push(`${campo} debe ser texto o null.`);
   if (!(typeof e.longitud === 'number' && Number.isFinite(e.longitud) && e.longitud >= -180 && e.longitud <= 180)) p.push('longitud ausente o fuera de rango.');
   if (!(typeof e.latitud === 'number' && Number.isFinite(e.latitud) && e.latitud >= -90 && e.latitud <= 90)) p.push('latitud ausente o fuera de rango.');
-  if (e.altitud != null && !(typeof e.altitud === 'number' && e.altitud >= -500 && e.altitud <= 9000)) p.push('altitud fuera de rango.');
   const l = e.en_localidad;
   if (!l || !texto(l.codigo) || !texto(l.nombre)) p.push('en_localidad requiere codigo y nombre.');
   if (l && (!/^\d{5}$/.test(String(l.codigo ?? '')) || l.codigo === '99999' || /^_u$/i.test(String(l.codigo ?? '').trim()) || /^desconocida$/i.test(String(l.nombre ?? '').trim()))) p.push('en_localidad contiene un código o nombre marcador/desconocido.');

@@ -106,7 +106,7 @@ test('exportarEntrega genera los TXT de Canarias desde el informe y los datos', 
     mkdirSync(salida, { recursive: true });
     writeFileSync(path.join(salida, 'entidades_CAN.json'), JSON.stringify([{
       cod_entidad: 'CAN:1', nombre: 'Entidad', ambito: null, direccion: null,
-      codigo_postal: null, longitud: null, latitud: null, altitud: null, descripcion: null,
+      codigo_postal: null, longitud: null, latitud: null, descripcion: null,
       contacto: null, url: null,
       en_localidad: { codigo: '28001', nombre: 'Madrid', en_provincia: { codigo: '28', nombre: 'Madrid' } },
     }]));

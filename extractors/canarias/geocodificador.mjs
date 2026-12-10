@@ -1,11 +1,10 @@
 // Geolocalización de entidades: Selenium (coordenadas-gps.com) para lat/lon y CP,
-// y Open-Meteo para altitud. Las fuentes se pueden sustituir en las pruebas.
+// Las fuentes se pueden sustituir en las pruebas.
 import { Builder, By, until } from 'selenium-webdriver';
 import fs from 'node:fs';
 import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
-const URL_ALTITUD = 'https://api.open-meteo.com/v1/elevation';
 
 
 const normalizar = texto => String(texto ?? '')
@@ -260,31 +259,12 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
   };
 }
 
-async function consultarJson(url, fetchFn) {
-  const respuesta = await fetchFn(url, {
-    signal: AbortSignal.timeout(10000),
-    headers: { Accept: 'application/json' },
-  });
-  if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-  return respuesta.json();
-}
-
-export async function consultarAltitud(latitud, longitud, fetchFn = fetch) {
-  const parametros = new URLSearchParams({ latitude: String(latitud), longitude: String(longitud) });
-  const datos = await consultarJson(`${URL_ALTITUD}?${parametros}`, fetchFn);
-  const valor = datos?.elevation?.[0];
-  if (valor === null || valor === undefined) return null;
-  const altitud = Number(valor);
-  return Number.isFinite(altitud) && altitud >= -500 && altitud <= 9000 ? altitud : null;
-}
-
 /**
  * Crea el geocodificador. Cada entidad se consulta en Selenium en esta ejecución.
  */
 export async function crearGeocodificador({
   buscarCoordenadas = null,
   buscarCodigoPostal = null,
-  fetchFn = fetch,
   territorio = 'CAN',
   headless = true,
 } = {}) {
@@ -332,16 +312,6 @@ export async function crearGeocodificador({
         incidencias.push('Selenium no devolvió un código postal válido para la provincia esperada.');
       }
 
-      let altitud = null;
-      try {
-        altitud = await consultarAltitud(latitud, longitud, fetchFn);
-      } catch (error) {
-        incidencias.push(`Error consultando la altitud: ${error.message}`);
-      }
-      if (altitud === null) {
-        incidencias.push('No se pudo obtener una altitud válida.');
-      }
-
       const resultado = {
         estado: 'ok',
         consulta,
@@ -349,7 +319,6 @@ export async function crearGeocodificador({
         codigo_postal: codigoPostal ?? null,
         latitud,
         longitud,
-        altitud,
         motivo: incidencias.length ? incidencias.join(' ') : null,
       };
       return resultado;

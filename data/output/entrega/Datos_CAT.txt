@@ -1,4 +1,4 @@
-cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	altitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
+cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
 CAT:266	Fundació Servei Gironí de Pedagogia Social	EDUCACION_Y_FORMACION	Plaça Lluís Companys, 12	17003	2.8223195	41.9710787		Fundació	972213050, info@fundaciosergi.org	http://www.fundaciosergi.org	17071	Girona	17	Girona
 CAT:830	Associació per la Inserció Sociali Laboral	EMPLEO_E_INSERCION_LABORAL	Carrer Pirineus, 52 local 7e	08922	2.214679	41.4447539		Associació	930189192, 622064649, associacioisil@gmail.com	https://www.isil.cat	08241	Santa Coloma de Gramenet	08	Barcelona
 CAT:838	Associació Amb Les Teves Mans	INCLUSION_SOCIAL	Carrer Rectoria, 6	17472	3.0753323	42.1716541		Associació	661512034, gestio@amblestevesmans.cat		17006	L'Armentera	17	Girona

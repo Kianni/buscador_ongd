@@ -606,7 +606,6 @@ export async function extraerCAN(contenido, opciones = {}) {
         codigo_postal: null,
         longitud: null,
         latitud: null,
-        altitud: null,
         descripcion,
         contacto,
         url: url.valor,
@@ -633,7 +632,6 @@ export async function extraerCAN(contenido, opciones = {}) {
           ['codigo_postal', geo.codigo_postal, 'Código postal resuelto mediante Selenium en coordenadas-gps.com a partir de las coordenadas.'],
           ['latitud', geo.latitud, 'Coordenadas obtenidas por Selenium en coordenadas-gps.com.'],
           ['longitud', geo.longitud, 'Coordenadas obtenidas por Selenium en coordenadas-gps.com.'],
-          ['altitud', geo.altitud, 'Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar).'],
         ]) {
           if (valor !== null && valor !== undefined) {
             entidad[campo] = valor;
@@ -699,14 +697,13 @@ export async function extraerCAN(contenido, opciones = {}) {
     informe.resumen.con_reparaciones = conReparaciones.size;
     informe.resumen.con_avisos = conAvisos.size;
     informe.resumen.geolocalizadas = entidades.filter(e =>
-      e.codigo_postal !== null && e.latitud !== null && e.longitud !== null && e.altitud !== null,
+      e.codigo_postal !== null && e.latitud !== null && e.longitud !== null,
     ).length;
     informe.resumen.sin_geolocalizacion = entidades.filter(e =>
       e.codigo_postal === null || e.latitud === null || e.longitud === null,
     ).length;
     informe.sin_dato_en_origen.codigo_postal = entidades.filter(e => !e.codigo_postal).length;
     informe.sin_dato_en_origen.longitud_latitud = entidades.filter(e => e.latitud === null || e.longitud === null).length;
-    informe.sin_dato_en_origen.altitud = entidades.filter(e => e.altitud === null).length;
     informe.sin_dato_en_origen.correo_electronico = entidades.length;
 
     posiblesDuplicados(entidades, informe);

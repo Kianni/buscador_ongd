@@ -92,15 +92,6 @@ Registros Reparados:
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 1,
-    "id": "ERE2003CA00013",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 776,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
-  },
-  {
     "fila": 2,
     "id": "ERE2021TF00137",
     "campo": "direccion_municipio_id",
@@ -146,15 +137,6 @@ Registros Reparados:
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 2,
-    "id": "ERE2021TF00137",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 145,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
-  },
-  {
     "fila": 4,
     "id": "ERE2006CA00009",
     "campo": "telefono_1",
@@ -189,15 +171,6 @@ Registros Reparados:
     "antes": null,
     "despues": -17.78333,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 4,
-    "id": "ERE2006CA00009",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 324,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
   },
   {
     "fila": 7,
@@ -236,15 +209,6 @@ Registros Reparados:
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 7,
-    "id": "ERE2018CA00001",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 23,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
-  },
-  {
     "fila": 10,
     "id": "ERE2017CA00015",
     "campo": "telefono_1",
@@ -281,15 +245,6 @@ Registros Reparados:
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
   },
   {
-    "fila": 10,
-    "id": "ERE2017CA00015",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 565,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
-  },
-  {
     "fila": 11,
     "id": "ERE2022TF00012",
     "campo": "telefono_1",
@@ -324,27 +279,6 @@ Registros Reparados:
     "antes": null,
     "despues": -16.25462,
     "motivo": "Coordenadas obtenidas por Selenium en coordenadas-gps.com."
-  },
-  {
-    "fila": 11,
-    "id": "ERE2022TF00012",
-    "campo": "altitud",
-    "categoria": "faltante",
-    "antes": null,
-    "despues": 48,
-    "motivo": "Altitud obtenida de Open-Meteo para las coordenadas obtenidas (metros sobre el nivel del mar)."
-  }
-]
-
-Registros Rechazados:
-
-[
-  {
-    "fila": 3,
-    "id": "ERE2003CA00009",
-    "campo": "area_nombre/subarea_nombre",
-    "categoria": "semantico",
-    "motivo": "Área \"Varios\" con subárea sin informar sin equivalencia aprobada. No existe una regla determinista para esta combinación."
   },
   {
     "fila": 5,
@@ -473,6 +407,5 @@ Sin dato en origen:
   "isla_no_aplica": 0,
   "codigo_postal": 0,
   "longitud_latitud": 0,
-  "altitud": 0,
   "correo_electronico": 6
 }

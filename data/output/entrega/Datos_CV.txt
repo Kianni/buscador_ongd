@@ -1,4 +1,4 @@
-cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	altitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
+cod_entidad	nombre	ambito	direccion	codigo_postal	longitud	latitud	descripcion	contacto	url	en_localidad.codigo	en_localidad.nombre	en_localidad.en_provincia.codigo	en_localidad.en_provincia.nombre
 CV:1491	Accem - V.T. colect. desfavorecidos Cuenca	INCLUSION_SOCIAL	C/ Cuenca, nº 89, planta 1ª pta. 2	46002	-0.389809	39.462276	26	VIVIENDAS TUTELADAS	963496977, agomezc@accem.es		46250	València	46	València/Valencia
 CV:66	CLUB DE CONVIVENCIA DE TERCERA EDAD BICORP	MAYORES	SAN ANTONIO, 20	46825	-0.786718	39.132807	281	HOGARES Y CLUBS PARA PERSONAS MAYORES	962269110		46071	Bicorp	46	València/Valencia
 CV:394	CLUB DE CONVIVENCIA (FUNDACION SINDROME DE DOWN)	DISCAPACIDAD	AVDA. DE ALCORA, 132 BAJO	12006	-0.060437	39.987327	70	OTROS CENTROS PARA PERSONAS CON DIVERSIDAD FUNCIONAL	964251427, info@downcastellon.com		12040	Castelló de la Plana	12	Castelló/Castellón

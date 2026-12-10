@@ -20,7 +20,7 @@ const FUENTES = {
 export function aTsv(entidades) {
   const columnas = [
     'cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal',
-    'longitud', 'latitud', 'altitud', 'descripcion', 'contacto', 'url',
+    'longitud', 'latitud', 'descripcion', 'contacto', 'url',
     'en_localidad.codigo', 'en_localidad.nombre',
     'en_localidad.en_provincia.codigo', 'en_localidad.en_provincia.nombre',
   ];
@@ -30,7 +30,7 @@ export function aTsv(entidades) {
     const p = l.en_provincia;
     return [
       e.cod_entidad, e.nombre, e.ambito, e.direccion, e.codigo_postal,
-      e.longitud, e.latitud, e.altitud, e.descripcion, e.contacto, e.url,
+      e.longitud, e.latitud, e.descripcion, e.contacto, e.url,
       l.codigo, l.nombre, p.codigo, p.nombre,
     ].map(celda).join('\t');
   });

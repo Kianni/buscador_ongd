@@ -1230,7 +1230,6 @@ async function extraerCAT(textoXml, opciones = {}) {
       // Se completarán mediante Selenium.
       longitud: null,
       latitud: null,
-      altitud: null,
 
       descripcion: limpiar(item.naturalesa),
       contacto: contactos.length ? contactos.join(SEPARADOR) : null,

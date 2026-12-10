@@ -800,7 +800,6 @@ export async function extraerCV(textoCsv, opciones = {}) {
 
       longitud,
       latitud,
-      altitud: null,
 
       descripcion: limpiar(r.tipo_centro),
 
@@ -879,7 +878,6 @@ export async function extraerCV(textoCsv, opciones = {}) {
             motivo: 'Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com.',
           });
         }
-        if (entidad.altitud == null && geo.altitud != null) entidad.altitud = geo.altitud;
 
         if ((faltaCodigoPostal && !geo.codigo_postal) || (faltanCoordenadas && (geo.latitud == null || geo.longitud == null))) {
           informe.avisos.push({

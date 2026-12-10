@@ -27,13 +27,10 @@ node extractors/canarias/extractor.mjs --geocodificar
 ```
 
 El modo `--geocodificar` abre Chrome/Chromium (Selenium), busca cada dirección en
-`coordenadas-gps.com` usando municipio, provincia y dirección, contrasta el resultado con
-CartoCiudad (provincia, municipio y código postal) y obtiene la altitud de Open-Meteo.
+`coordenadas-gps.com` usando municipio, provincia y dirección.
 Si no se consigue CP o coordenadas válidas, la entidad se rechaza y el motivo queda en
 `informe.geolocalizacion` y `informe.rechazados`.
 
-La API geolocaliza automáticamente Canarias y Comunitat Valenciana al cargar. El campo `altitud` está
-en el esquema común (`db/schema.sql`, en metros sobre el
-nivel del mar) y es `null` en Cataluña y Comunitat Valenciana.
+La API geolocaliza automáticamente Canarias y Comunitat Valenciana al cargar.
 
 El informe incluye rechazos, duplicados, reparaciones, avisos, marcadores y campos ausentes. La entrega TXT se genera en `data/output/entrega/`.
