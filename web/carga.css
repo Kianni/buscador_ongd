@@ -14,9 +14,7 @@ legend { float: left; font-size: 1.15rem; padding: 0; margin-right: 24px; }
 .opcion.desactivada { color: #777; }
 .etiqueta-estado { font-size: .8rem; padding: 1px 8px; border-radius: 10px; background: #e1e1e1; color: #444; }
 .etiqueta-estado.cargada { background: #d7efdd; color: var(--ok); }
-.archivo { margin-left: 30px; font-size: .85rem; display: flex; gap: 10px; align-items: center; color: #555; }
-.elegir { background: #fff; border: 1px solid #8c8cd9; color: var(--acento); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
-.elegir:focus-within { outline: 3px solid #6a6aff; outline-offset: 2px; }
+.selenium { justify-content: center; margin: -20px 0 32px; }
 .botones { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; }
 button { font: inherit; font-size: .95rem; padding: 10px 18px; border-radius: 4px; border: 1px solid transparent; cursor: pointer; }
 button:focus-visible, input:focus-visible, summary:focus-visible { outline: 3px solid #6a6aff; outline-offset: 2px; }

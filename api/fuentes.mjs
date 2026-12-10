@@ -2,8 +2,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { extraerCV } from '../scripts/valenciana/extractor.mjs';
-import { extraerCAN } from '../scripts/canarias/extractor.mjs';
+import { extraerCV } from '../extractors/valenciana/extractor.mjs';
+import { extraerCAN } from '../extractors/canarias/extractor.mjs';
 
 const require = createRequire(import.meta.url);
 
@@ -11,21 +11,18 @@ export const FUENTES = [
   {
     id: 'CAT', nombre: 'Catalunya', formato: 'XML', extension: '.xml',
     archivoPorDefecto: 'Entitats_ONGD_pretty.xml',
-    extraer: async texto => require('../scripts/catalunya/extractor.js').extraerCAT(texto),
+    extraer: async (texto, opciones = {}) => require('../extractors/catalunya/extractor.js').extraerCAT(texto, opciones),
   },
   {
     id: 'CV', nombre: 'Comunitat Valenciana', formato: 'CSV', extension: '.csv',
     archivoPorDefecto: 'entidades_CV.csv',
-    extraer: async texto => extraerCV(texto),
+    extraer: async (texto, opciones = {}) => extraerCV(texto, opciones),
   },
   {
     id: 'CAN', nombre: 'Canarias', formato: 'JSON', extension: '.json',
     archivoPorDefecto: 'datos-abiertos-csv-segundo-trimestre26.json',
-    extraer: async texto => extraerCAN(texto, {
-      // Modo estricto: solo se cargan entidades ya geolocalizadas en caché.
-      // Genera la caché con: node scripts/canarias/extractor.mjs --geocodificar
-      exigirGeolocalizacion: process.env.CAN_EXIGIR_GEOLOCALIZACION === '1',
-    }),
+    // La API pasa las opciones de geolocalización durante la carga.
+    extraer: async (texto, opciones = {}) => extraerCAN(texto, opciones),
   },
 ];
 

@@ -25,6 +25,15 @@ Sin `.env` la app usa un almacén en memoria (sirve para probar, se pierde al pa
 Botones: «Cargar» (cada fuente solo una vez; una segunda carga se rechaza) y «Borrar almacén de datos»
 (vacía la base de datos y permite volver a cargar).
 
+## Estructura del proyecto
+
+- `api/`: servidor, carga y almacenes.
+- `extractors/`: un directorio por territorio, con su código y tablas de mapeo.
+- `tools/`: servidor local del MVP antiguo y exportador TXT.
+- `data/input/`: archivos fuente que usa la aplicación.
+- `data/output/`: resultados generados y entregas.
+- `lib/`, `web/`, `mvp/`, `db/` y `tests/`: utilidades compartidas, interfaz, MVP anterior, esquema y pruebas.
+
 ## Dónde están las reglas
 
 | Qué | Dónde |
@@ -33,10 +42,10 @@ Botones: «Cargar» (cada fuente solo una vez; una segunda carga se rechaza) y �
 | Informe de errores por categoría y posibles duplicados | `lib/informe.mjs` |
 | Correcciones conocidas (erratas, dominios) y sus ejemplos | `lib/correcciones.json` |
 | Espacios de nombres pegados (Cataluña) | `lib/nombres.mjs` |
-| Extractor Cataluña + mapping | `scripts/catalunya/extractor.js` |
-| Extractor Comunitat Valenciana + mapping | `scripts/valenciana/extractor.mjs`, `scripts/valenciana/README.md` |
-| Extractor Canarias + mapping | `scripts/canarias/extractor.mjs`, `scripts/canarias/README.md` |
-| Geolocalización de Canarias (Selenium + CartoCiudad + altitud) | `scripts/canarias/geocodificador.mjs` |
+| Extractor Cataluña + mapping | `extractors/catalunya/extractor.js` |
+| Extractor Comunitat Valenciana + mapping | `extractors/valenciana/extractor.mjs`, `extractors/valenciana/README.md` |
+| Extractor Canarias + mapping | `extractors/canarias/extractor.mjs`, `extractors/canarias/README.md` |
+| Geolocalización de Canarias (Selenium ) | `extractors/canarias/geocodificador.mjs` |
 | Validación antes de guardar | `api/validar.mjs` |
 | API (`/api/fuentes`, `/api/carga`, `/api/almacen`) | `api/server.mjs`, `api/README.md` |
 | Esquema de la base de datos | `db/schema.sql` |
@@ -50,25 +59,28 @@ Cada registro se informa como rechazado, duplicado, reparado o con aviso, con ca
 Después de regenerar las salidas de una fuente, exporta sus datos e informe con:
 
 ```bash
-node scripts/exportar-entrega.mjs CAT
-node scripts/exportar-entrega.mjs CV
-node scripts/canarias/extractor.mjs
-node scripts/exportar-entrega.mjs CAN
+node extractors/catalunya/extractor.js
+node extractors/valenciana/extractor.mjs data/input/entidades_CV.csv
+node extractors/canarias/extractor.mjs
+node tools/exportar-entrega.mjs CAT
+node tools/exportar-entrega.mjs CV
+node tools/exportar-entrega.mjs CAN
 ```
 
-Para rellenar el código postal, la latitud, la longitud y la altitud de Canarias, ejecuta primero:
+Al cargar Canarias o Comunitat Valenciana desde la aplicación, `GEOCODIFICAR_LOCALIZACION=1`
+geolocaliza con Selenium los datos que falten en cada ejecución.
+Está activado por defecto; se puede desactivar con `GEOCODIFICAR_LOCALIZACION=0`. Para generar la
+geolocalización de Canarias antes de abrir la aplicación, también puedes ejecutar:
 
 ```bash
-node scripts/canarias/extractor.mjs --geocodificar
+node extractors/canarias/extractor.mjs --geocodificar
 ```
 
-Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia con
-CartoCiudad y obtiene la altitud de Open-Meteo. Guarda los resultados en
-`scripts/canarias/cache_geolocalizacion.json` (ignorado por git) para no repetir búsquedas. Las entidades
-que no se resuelven quedan en `informe.rechazados` y no se cargan. Para que la API solo acepte entidades
-ya geolocalizadas, define `CAN_EXIGIR_GEOLOCALIZACION=1` en `.env`.
+Abre Chrome/Chromium con Selenium contra `coordenadas-gps.com`, verifica el municipio y la provincia. Las consultas de Selenium se repiten en cada carga.
+Si no se obtienen CP y coordenadas
+válidos, el registro se rechaza y el informe explica el motivo.
 
-Los archivos se escriben en `entrega1/`. En Canarias, las filas se agrupan por número de registro y se elige la primera con un ámbito aprobado. Las alternativas de actividad se informan como avisos; solo las filas idénticas o con diferencias ajenas al ámbito se informan como duplicados o conflictos.
+Las salidas de extractores y entregas se escriben en `data/output/`, separadas por fuente. En Canarias, las filas se agrupan por número de registro y se elige la primera con un ámbito aprobado. Las alternativas de actividad se informan como avisos; solo las filas idénticas o con diferencias ajenas al ámbito se informan como duplicados o conflictos.
 
 ## Pruebas
 

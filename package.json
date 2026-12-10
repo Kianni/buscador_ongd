@@ -4,11 +4,11 @@
   "type": "module",
   "scripts": {
     "start": "node api/server.mjs",
-    "start:mvp-antiguo": "node scripts/serve.mjs",
+    "start:mvp-antiguo": "node tools/serve.mjs",
     "test": "node --test tests/adapters.test.mjs tests/i18n.test.mjs tests/valenciana.test.mjs tests/canarias.test.mjs tests/canarias-geolocalizacion.test.mjs tests/canarias-integration.test.mjs tests/carga.test.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "api": "node api/server.mjs",
-    "postinstall": "npm --prefix scripts/catalunya ci --silent --no-audit --no-fund"
+    "postinstall": "npm --prefix extractors/catalunya ci --silent --no-audit --no-fund"
   },
   "dependencies": {
     "selenium-webdriver": "^4.54.0"
