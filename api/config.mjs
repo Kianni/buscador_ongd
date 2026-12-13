@@ -22,9 +22,16 @@ export function cargarConfig(env = process.env) {
     puerto: Number(valor('PORT') || 3000),
     supabaseUrl: valor('SUPABASE_URL').replace(/\/+$/, ''),
     supabaseClave: valor('SUPABASE_SERVICE_ROLE_KEY'),
+    localDbFile: valor('LOCAL_DB_FILE') ? path.resolve(RAIZ, valor('LOCAL_DB_FILE')) : '',
     dirDatos: path.resolve(RAIZ, valor('DATA_DIR') || 'data/input'),
     dirSalida: path.resolve(RAIZ, valor('OUTPUT_DIR') || 'data/output/entrega'),
     geocodificarLocalizacion: valor('GEOCODIFICAR_LOCALIZACION') !== '0',
+    usarWrappers: valor('USAR_WRAPPERS') !== '0',
+    wrapperUrls: {
+      CAN: valor('WRAPPER_CAN_URL') || 'http://127.0.0.1:3002/api/wrapper/can',
+      CAT: valor('WRAPPER_CAT_URL') || 'http://127.0.0.1:3003/api/wrapper/cat',
+      CV: valor('WRAPPER_CV_URL') || 'http://127.0.0.1:3004/api/wrapper/cv',
+    },
     maxBytes: 10 * 1024 * 1024,
   };
 }

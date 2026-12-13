@@ -4,10 +4,18 @@
   "type": "module",
   "scripts": {
     "start": "node api/server.mjs",
+    "start:all": "node tools/start-all.mjs",
     "start:mvp-antiguo": "node tools/serve.mjs",
-    "test": "node --test tests/adapters.test.mjs tests/i18n.test.mjs tests/valenciana.test.mjs tests/canarias.test.mjs tests/canarias-geolocalizacion.test.mjs tests/canarias-integration.test.mjs tests/carga.test.mjs",
+    "test": "node --test tests/adapters.test.mjs tests/i18n.test.mjs tests/valenciana.test.mjs tests/canarias.test.mjs tests/canarias-geolocalizacion.test.mjs tests/canarias-integration.test.mjs tests/carga.test.mjs tests/wrapper-canarias.test.mjs tests/wrapper-catalunya.test.mjs tests/wrapper-valenciana.test.mjs tests/api-carga-openapi.test.mjs tests/api-busqueda.test.mjs tests/entrega2-e2e.test.mjs",
+    "test:wrappers": "node --test tests/wrapper-canarias.test.mjs tests/wrapper-catalunya.test.mjs tests/wrapper-valenciana.test.mjs",
+    "test:entrega2": "node --test tests/wrapper-canarias.test.mjs tests/wrapper-catalunya.test.mjs tests/wrapper-valenciana.test.mjs tests/api-carga-openapi.test.mjs tests/api-busqueda.test.mjs tests/entrega2-e2e.test.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "api": "node api/server.mjs",
+    "api:carga": "node api/server.mjs",
+    "api:busqueda": "node api-busqueda/server.mjs",
+    "wrapper:can": "node wrappers/canarias/server.mjs",
+    "wrapper:cat": "node wrappers/catalunya/server.mjs",
+    "wrapper:cv": "node wrappers/valenciana/server.mjs",
     "postinstall": "npm --prefix extractors/catalunya ci --silent --no-audit --no-fund"
   },
   "dependencies": {

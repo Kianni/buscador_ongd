@@ -396,39 +396,89 @@ async function completarCodigosPostales(entidades, informe) {
 // ---------------------------------------------------------------------------
 
 /**
- * @param {string} textoCsv Contenido del CSV de la Comunitat Valenciana.
+ * @param {string|object[]} entrada Contenido del CSV de la Comunitat Valenciana o array de registros del Wrapper CV.
  * @param {{municipios?: Map<string,string>}} [opciones]
  * @returns {Promise<{entidades: object[], informe: object}>}
  */
-export async function extraerCV(textoCsv, opciones = {}) {
+export async function extraerCV(entrada, opciones = {}) {
   const municipios =
     opciones.municipios ?? cargarMunicipios();
 
-  const filas = parseCsv(textoCsv);
+  let cabecera;
+  let filasDatos;
 
-  if (filas.length < 2) {
-    throw new Error(
-      'El CSV está vacío o solo contiene la cabecera.'
+  if (Array.isArray(entrada)) {
+    if (entrada.length === 0) {
+      throw new Error(
+        'La lista de registros de Comunitat Valenciana está vacía.'
+      );
+    }
+
+    const clavesCabecera = [];
+    const vistasCabecera = new Set();
+
+    for (const registro of entrada) {
+      if (!registro || typeof registro !== 'object' || Array.isArray(registro)) {
+        throw new Error(
+          'Cada registro de Comunitat Valenciana debe ser un objeto.'
+        );
+      }
+
+      for (const claveColumna of Object.keys(registro)) {
+        const limpia = claveColumna.trim();
+        if (!vistasCabecera.has(limpia)) {
+          vistasCabecera.add(limpia);
+          clavesCabecera.push(limpia);
+        }
+      }
+    }
+
+    cabecera = clavesCabecera;
+
+    const faltan = COLUMNAS_OBLIGATORIAS.filter(
+      c => !cabecera.includes(c)
     );
-  }
 
-  const cabecera = filas[0].map(c => c.trim());
+    if (faltan.length) {
+      throw new Error(
+        `Faltan columnas obligatorias en el CSV: ${faltan.join(', ')}.`
+      );
+    }
 
-  const faltan = COLUMNAS_OBLIGATORIAS.filter(
-    c => !cabecera.includes(c)
-  );
-
-  if (faltan.length) {
-    throw new Error(
-      `Faltan columnas obligatorias en el CSV: ${faltan.join(', ')}.`
+    filasDatos = entrada.map(registro =>
+      cabecera.map(c =>
+        registro[c] === null || registro[c] === undefined ? '' : String(registro[c])
+      )
     );
+  } else {
+    const filas = parseCsv(entrada);
+
+    if (filas.length < 2) {
+      throw new Error(
+        'El CSV está vacío o solo contiene la cabecera.'
+      );
+    }
+
+    cabecera = filas[0].map(c => c.trim());
+
+    const faltan = COLUMNAS_OBLIGATORIAS.filter(
+      c => !cabecera.includes(c)
+    );
+
+    if (faltan.length) {
+      throw new Error(
+        `Faltan columnas obligatorias en el CSV: ${faltan.join(', ')}.`
+      );
+    }
+
+    filasDatos = filas.slice(1);
   }
 
   const informe = {
     fuente: 'Comunitat Valenciana',
 
     resumen: {
-      leidos: filas.length - 1,
+      leidos: filasDatos.length,
       cargados: 0,
       rechazados: 0,
       duplicados: 0,
@@ -462,7 +512,7 @@ export async function extraerCV(textoCsv, opciones = {}) {
   // id -> JSON de la fila original.
   const vistos = new Map();
 
-  filas.slice(1).forEach((valores, indice) => {
+  filasDatos.forEach((valores, indice) => {
     const fila = indice + 1;
 
     if (valores.length !== cabecera.length) {
@@ -803,7 +853,12 @@ export async function extraerCV(textoCsv, opciones = {}) {
 
     // --- Datos no disponibles en el CSV
 
-    informe.sin_dato_en_origen.codigo_postal++;
+    const cpOrigen = limpiar(r.codigo_postal);
+    const codigoPostalInicial = cpOrigen && /^\d{5}$/.test(cpOrigen) && cpOrigen.slice(0, 2) === codigoProvincia
+      ? cpOrigen
+      : null;
+
+    if (!codigoPostalInicial) informe.sin_dato_en_origen.codigo_postal++;
     informe.sin_dato_en_origen.url++;
 
     // --- Construcción de la entidad
@@ -814,8 +869,8 @@ export async function extraerCV(textoCsv, opciones = {}) {
       ambito,
       direccion,
 
-      // Se completará posteriormente mediante Selenium.
-      codigo_postal: null,
+      // Se completará posteriormente mediante Selenium si falta en el origen.
+      codigo_postal: codigoPostalInicial,
 
       longitud,
       latitud,
@@ -854,7 +909,7 @@ export async function extraerCV(textoCsv, opciones = {}) {
   // Enriquecimiento de datos: obtención de códigos postales
   // -------------------------------------------------------------------------
 
-  if (opciones.geocodificar) {
+  if (opciones.geocodificar === true || opciones.geocodificador) {
     const geocodificador = opciones.geocodificador ?? await crearGeocodificador({
       territorio: 'ES',
       headless: opciones.headless ?? true,
@@ -914,8 +969,20 @@ export async function extraerCV(textoCsv, opciones = {}) {
     informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
     informe.resumen.con_reparaciones = new Set(informe.reparados.map(r => r.id).filter(Boolean)).size;
     informe.resumen.con_avisos = new Set(informe.avisos.map(a => a.id).filter(Boolean)).size;
+  } else if (opciones.geocodificar === false) {
+    informe.resumen.codigos_postales_obtenidos = entidades.filter(e => e.codigo_postal !== null).length;
+    informe.resumen.codigos_postales_no_obtenidos = entidades.filter(e => e.codigo_postal === null).length;
+    informe.resumen.coordenadas_obtenidas = entidades.filter(e => e.latitud !== null && e.longitud !== null).length;
+    informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
   } else {
-    await completarCodigosPostales(entidades, informe);
+    const pendientesCp = entidades.filter(e => e.codigo_postal === null);
+    if (pendientesCp.length > 0) {
+      await completarCodigosPostales(pendientesCp, informe);
+    }
+    informe.resumen.codigos_postales_obtenidos = entidades.filter(e => e.codigo_postal !== null).length;
+    informe.resumen.codigos_postales_no_obtenidos = entidades.filter(e => e.codigo_postal === null).length;
+    informe.resumen.coordenadas_obtenidas = entidades.filter(e => e.latitud !== null && e.longitud !== null).length;
+    informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
   }
 
   for (let i = entidades.length - 1; i >= 0; i--) {

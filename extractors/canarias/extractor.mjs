@@ -416,10 +416,14 @@ function registrarDuplicado(
  */
 export async function extraerCAN(contenido, opciones = {}) {
   let filas;
-  try {
-    filas = JSON.parse(String(contenido).replace(/^\uFEFF/, ''));
-  } catch {
-    throw new Error('El archivo JSON de Canarias no tiene sintaxis válida.');
+  if (Array.isArray(contenido)) {
+    filas = contenido;
+  } else {
+    try {
+      filas = JSON.parse(String(contenido).replace(/^\uFEFF/, ''));
+    } catch {
+      throw new Error('El archivo JSON de Canarias no tiene sintaxis válida.');
+    }
   }
   if (!Array.isArray(filas) || filas.length === 0) {
     throw new Error('El archivo JSON de Canarias debe contener una lista no vacía.');
@@ -637,21 +641,28 @@ export async function extraerCAN(contenido, opciones = {}) {
         ambitosRegistro.length > 1 && `Ámbitos aplicables según reglas: ${ambitosRegistro.join(', ')}`,
       ].filter(Boolean).join('. ') || null;
 
+      const cpOrigen = texto(fila.codigo_postal);
+      const codigoPostalInicial = cpOrigen && /^\d{5}$/.test(cpOrigen) ? cpOrigen : null;
+      const latNum = fila.latitud !== undefined && fila.latitud !== null && fila.latitud !== '' ? Number(fila.latitud) : null;
+      const lonNum = fila.longitud !== undefined && fila.longitud !== null && fila.longitud !== '' ? Number(fila.longitud) : null;
+      const latitudInicial = Number.isFinite(latNum) && latNum >= -90 && latNum <= 90 ? latNum : null;
+      const longitudInicial = Number.isFinite(lonNum) && lonNum >= -180 && lonNum <= 180 ? lonNum : null;
+
       const entidad = {
         cod_entidad: addCodeEntidad(fila),
         nombre,
         ambito,
         direccion,
-        codigo_postal: null,
-        longitud: null,
-        latitud: null,
+        codigo_postal: codigoPostalInicial,
+        longitud: longitudInicial,
+        latitud: latitudInicial,
         descripcion,
         contacto,
         url: url.valor,
         en_localidad: localidad,
       };
 
-      if (geocodificador) {
+      if (geocodificador && (!entidad.codigo_postal || entidad.latitud === null || entidad.longitud === null)) {
         console.log(`[GEOCODIFICACIÓN] Fila ${numeroFila}/${filas.length}: buscando ${id} — ${nombre}`);
         const geo = await geocodificador.geocodificar(entidad);
         if (geo.latitud != null && geo.longitud != null) {

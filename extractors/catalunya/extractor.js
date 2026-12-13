@@ -247,6 +247,58 @@ function variantesMunicipio(texto) {
 // ==========================================
 
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
+const URL_CARTOCIUDAD_FIND = 'https://www.cartociudad.es/geocoder/api/geocoder/find';
+const URL_CARTOCIUDAD_REVERSE = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
+
+async function obtenerCoordenadasCartoCiudad(direccion, codigoPostal, municipio, provincia) {
+  const direccionSimple = String(direccion ?? '').split(',')[0].trim();
+  const consultas = [...new Set([
+    [direccion, codigoPostal, municipio, provincia, 'España'].filter(Boolean).join(', '),
+    [direccionSimple, municipio, provincia, 'España'].filter(Boolean).join(', '),
+    [municipio, provincia, 'España'].filter(Boolean).join(', ')
+  ].filter(Boolean))];
+
+  for (const consulta of consultas) {
+    try {
+      const res = await fetch(`${URL_CARTOCIUDAD_FIND}?q=${encodeURIComponent(consulta)}`, {
+        signal: AbortSignal.timeout(8000)
+      });
+      if (!res.ok) continue;
+      const datos = await res.json();
+      let latitud = Number(datos?.lat);
+      let longitud = Number(datos?.lng);
+      if ((!Number.isFinite(latitud) || !Number.isFinite(longitud)) && typeof datos?.geom === 'string') {
+        const m = /POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)/i.exec(datos.geom);
+        if (m) {
+          longitud = Number(m[1]);
+          latitud = Number(m[2]);
+        }
+      }
+      if (coordenadasValidas(latitud, longitud)) {
+        return { latitud, longitud, fuente: 'cartociudad' };
+      }
+    } catch {
+      // Siguiente alternativa
+    }
+  }
+  return null;
+}
+
+async function obtenerCodigoPostalCartoCiudad(latitud, longitud, codigoProvincia) {
+  try {
+    const res = await fetch(
+      `${URL_CARTOCIUDAD_REVERSE}?lon=${encodeURIComponent(longitud)}&lat=${encodeURIComponent(latitud)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) return null;
+    const datos = await res.json();
+    const cp = String(datos?.postalCode ?? '').trim();
+    const provincia = String(codigoProvincia ?? '');
+    return /^\d{5}$/.test(cp) && (!provincia || cp.slice(0, 2) === provincia) ? cp : null;
+  } catch {
+    return null;
+  }
+}
 
 function coordenadasValidas(lat, lon) {
   return (
@@ -450,26 +502,38 @@ async function completarCoordenadas(entidades, informe, headless = true) {
     return;
   }
 
+  let seleniumDisponible = true;
+
   async function trabajador() {
     while (indice < entidades.length) {
       const entidad = entidades[indice++];
 
-      // El XML no proporciona coordenadas; se buscan en la web con Selenium.
+      // El XML no proporciona coordenadas; se buscan con Selenium y respaldo HTTP en CartoCiudad.
       let resultado = null;
-      try {
-        resultado = await obtenerCoordenadas(
-          driver,
-          entidad.direccion,
-          entidad.codigo_postal,
-          entidad.en_localidad?.nombre,
-          entidad.en_localidad?.en_provincia?.nombre
-        );
-      } catch (error) {
-        console.error(`[GEOCODIFICACIÓN] Chrome perdió la sesión; se reinicia y reintenta: ${error.message}`);
-        try { await driver.quit(); } catch {}
-        driver = await crearNavegadorSelenium(headless);
-        resultado = await obtenerCoordenadas(
-          driver,
+      if (seleniumDisponible && driver) {
+        try {
+          resultado = await obtenerCoordenadas(
+            driver,
+            entidad.direccion,
+            entidad.codigo_postal,
+            entidad.en_localidad?.nombre,
+            entidad.en_localidad?.en_provincia?.nombre
+          );
+          if (!resultado) {
+            seleniumDisponible = false;
+            try { await driver.quit(); } catch {}
+            driver = null;
+          }
+        } catch (error) {
+          console.error(`[GEOCODIFICACIÓN] Selenium no disponible; se usa respaldo HTTP CartoCiudad: ${error.message}`);
+          seleniumDisponible = false;
+          try { await driver.quit(); } catch {}
+          driver = null;
+        }
+      }
+
+      if (!resultado) {
+        resultado = await obtenerCoordenadasCartoCiudad(
           entidad.direccion,
           entidad.codigo_postal,
           entidad.en_localidad?.nombre,
@@ -488,7 +552,9 @@ async function completarCoordenadas(entidades, informe, headless = true) {
           categoria: 'faltante',
           antes: null,
           despues: `${resultado.latitud}, ${resultado.longitud}`,
-          motivo: 'El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com).'
+          motivo: resultado.fuente === 'cartociudad'
+            ? 'El XML no incluye coordenadas; obtenidas mediante geocodificación HTTP (CartoCiudad).'
+            : 'El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com).'
         });
       } else {
         // Si no se encuentra, las coordenadas siguen siendo null.
@@ -506,12 +572,17 @@ async function completarCoordenadas(entidades, informe, headless = true) {
     }
   }
 
-  driver = await crearNavegadorSelenium(headless);
+  try {
+    driver = await crearNavegadorSelenium(headless);
+  } catch {
+    seleniumDisponible = false;
+    driver = null;
+  }
   try {
     // Una sola sesión y consultas secuenciales para reutilizar el navegador.
     await trabajador();
   } finally {
-    if (driver) await driver.quit();
+    if (driver) await driver.quit().catch(() => {});
   }
 
   informe.resumen.coordenadas_obtenidas = obtenidas;
@@ -577,24 +648,34 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
   );
   if (!pendientes.length) return;
 
-  console.log(`\nIntentando recuperar CP con Selenium para ${pendientes.length} entidad(es) con CP ausente o incompatible...`);
-  let driver = await crearNavegadorSelenium(headless);
+  console.log(`\nIntentando recuperar CP para ${pendientes.length} entidad(es) con CP ausente o incompatible...`);
+  let seleniumDisponible = true;
+  let driver = null;
+  try {
+    driver = await crearNavegadorSelenium(headless);
+  } catch {
+    seleniumDisponible = false;
+  }
 
   try {
     for (const entidad of pendientes) {
       const id = entidad.cod_entidad.replace(/^CAT:/, '');
       const provincia = entidad.en_localidad?.en_provincia?.codigo ?? '';
       try {
-        let cpFinal;
-        try {
-          cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
-        } catch (error) {
-          if (!/invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
-            throw error;
+        let cpFinal = null;
+        let fuenteCp = 'selenium';
+        if (seleniumDisponible && driver) {
+          try {
+            cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
+          } catch {
+            seleniumDisponible = false;
+            try { await driver.quit(); } catch {}
+            driver = null;
           }
-          try { await driver.quit(); } catch {}
-          driver = await crearNavegadorSelenium(headless);
-          cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
+        }
+        if (!cpFinal) {
+          cpFinal = await obtenerCodigoPostalCartoCiudad(entidad.latitud, entidad.longitud, provincia);
+          fuenteCp = 'cartociudad';
         }
 
         if (!cpFinal) {
@@ -602,7 +683,7 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
             id: entidad.cod_entidad,
             campo: 'codigo_postal',
             categoria: 'servicio_externo',
-            mensaje: 'La búsqueda inversa con Selenium no devolvió un CP verificable para la provincia esperada.'
+            mensaje: 'La búsqueda inversa no devolvió un CP verificable para la provincia esperada.'
           });
           continue;
         }
@@ -614,14 +695,16 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
           categoria: 'faltante',
           antes: null,
           despues: cpFinal,
-          motivo: 'Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada.'
+          motivo: fuenteCp === 'cartociudad'
+            ? 'Recuperado mediante geocodificación inversa HTTP (CartoCiudad) a partir de las coordenadas; provincia verificada.'
+            : 'Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada.'
         });
       } catch (error) {
         informe.avisos.push({
           id: entidad.cod_entidad,
           campo: 'codigo_postal',
           categoria: 'servicio_externo',
-          mensaje: `No se pudo recuperar el CP con Selenium: ${error.message}`
+          mensaje: `No se pudo recuperar el CP: ${error.message}`
         });
       }
     }
@@ -903,7 +986,7 @@ const RUTA_CSV_MUNICIPIOS = path.join(
   'municipios_catalunya.csv'
 );
 
-async function extraerCAT(textoXml, opciones = {}) {
+async function extraerCAT(entrada, opciones = {}) {
   const libUrl = nombre =>
     pathToFileURL(
       path.join(__dirname, '..', '..', 'lib', nombre)
@@ -929,25 +1012,33 @@ async function extraerCAT(textoXml, opciones = {}) {
   const diccionario = opciones.diccionario ??
     cargarDiccionarioDesdeCSV(RUTA_CSV_MUNICIPIOS, true);
 
-  if (!textoXml || textoXml.trim() === '') {
-    throw new Error('El archivo XML está vacío.');
+  let lista;
+  if (Array.isArray(entrada)) {
+    if (entrada.length === 0) {
+      throw new Error('La lista de registros de Catalunya está vacía.');
+    }
+    lista = entrada;
+  } else {
+    if (!entrada || String(entrada).trim() === '') {
+      throw new Error('El archivo XML está vacío.');
+    }
+
+    const parsed = new XMLParser({
+      ignoreAttributes: false,
+      parseTagValue: false,
+      trimValues: true
+    }).parse(entrada);
+
+    const bruto = parsed?.registre_ongd?.entitat;
+
+    if (bruto === undefined) {
+      throw new Error(
+        'No se encontraron etiquetas <entitat> dentro de <registre_ongd>.'
+      );
+    }
+
+    lista = Array.isArray(bruto) ? bruto : [bruto];
   }
-
-  const parsed = new XMLParser({
-    ignoreAttributes: false,
-    parseTagValue: false,
-    trimValues: true
-  }).parse(textoXml);
-
-  const bruto = parsed?.registre_ongd?.entitat;
-
-  if (bruto === undefined) {
-    throw new Error(
-      'No se encontraron etiquetas <entitat> dentro de <registre_ongd>.'
-    );
-  }
-
-  const lista = Array.isArray(bruto) ? bruto : [bruto];
 
   const informe = {
     fuente: 'Catalunya',
@@ -1219,17 +1310,24 @@ async function extraerCAT(textoXml, opciones = {}) {
     }
 
     // Entidad.
+    const ambitoOrigen = limpiar(item.ambito)?.toUpperCase() ?? null;
+    const ambitoInicial = ambitoOrigen && SET_AMBITOS_VALIDOS.has(ambitoOrigen) ? ambitoOrigen : null;
+    const latOrigen = item.latitud !== undefined && item.latitud !== null && String(item.latitud).trim() !== '' ? Number(String(item.latitud).replace(',', '.')) : null;
+    const lonOrigen = item.longitud !== undefined && item.longitud !== null && String(item.longitud).trim() !== '' ? Number(String(item.longitud).replace(',', '.')) : null;
+    const latInicial = Number.isFinite(latOrigen) && latOrigen >= -90 && latOrigen <= 90 ? latOrigen : null;
+    const lonInicial = Number.isFinite(lonOrigen) && lonOrigen >= -180 && lonOrigen <= 180 ? lonOrigen : null;
+
     entidades.push({
       cod_entidad: `${PREFIJO_FUENTE}:${id}`,
       nombre,
-      ambito: null,
+      ambito: ambitoInicial,
       direccion,
       codigo_postal: cp,
 
       // El XML no incluye coordenadas.
       // Se completarán mediante Selenium.
-      longitud: null,
-      latitud: null,
+      longitud: lonInicial,
+      latitud: latInicial,
 
       descripcion: limpiar(item.naturalesa),
       contacto: contactos.length ? contactos.join(SEPARADOR) : null,
@@ -1267,30 +1365,54 @@ async function extraerCAT(textoXml, opciones = {}) {
   // 5. GEOCODIFICACIÓN DE LAS ENTIDADES
   // ==========================================
 
-  console.log('\nIniciando geocodificación con Selenium y coordenadas-gps.com...');
-
-  await completarCoordenadas(entidades, informe, opciones.headless ?? true);
-
-  await completarCodigosPostalesDesdeCoordenadas(entidades, informe, opciones.headless ?? true);
-
-  console.log(
-    `Coordenadas obtenidas: ${informe.resumen.coordenadas_obtenidas}`
+  const pendientesCoordenadas = entidades.filter(
+    entidad => entidad.latitud === null || entidad.longitud === null
   );
 
-  console.log(
-    `Coordenadas no obtenidas: ${informe.resumen.coordenadas_no_obtenidas}`
-  );
+  if (opciones.geocodificar === false) {
+    informe.resumen.coordenadas_obtenidas = entidades.length - pendientesCoordenadas.length;
+    informe.resumen.coordenadas_no_obtenidas = pendientesCoordenadas.length;
+  } else if (pendientesCoordenadas.length > 0) {
+    console.log('\nIniciando geocodificación con Selenium y coordenadas-gps.com...');
+    await completarCoordenadas(pendientesCoordenadas, informe, opciones.headless ?? true);
+    informe.resumen.coordenadas_obtenidas = entidades.filter(e => e.latitud !== null && e.longitud !== null).length;
+    informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
+    await completarCodigosPostalesDesdeCoordenadas(entidades, informe, opciones.headless ?? true);
+    console.log(`Coordenadas obtenidas: ${informe.resumen.coordenadas_obtenidas}`);
+    console.log(`Coordenadas no obtenidas: ${informe.resumen.coordenadas_no_obtenidas}`);
+  } else {
+    informe.resumen.coordenadas_obtenidas = entidades.length;
+    informe.resumen.coordenadas_no_obtenidas = 0;
+    await completarCodigosPostalesDesdeCoordenadas(entidades, informe, opciones.headless ?? true);
+  }
 
   // ==========================================
   // 5B. CLASIFICACIÓN DE ÁMBITO CON IA
   // ==========================================
 
-  console.log(`\nIniciando clasificación de ámbito con IA (${proveedorIAConfigurado()})...`);
-
-  await completarAmbitos(entidades, informe);
-
-  console.log(`Ámbitos obtenidos: ${informe.resumen.ambitos_obtenidos}`);
-  console.log(`Ámbitos no obtenidos: ${informe.resumen.ambitos_no_obtenidos}`);
+  const pendientesAmbito = entidades.filter(entidad => !entidad.ambito);
+  if (pendientesAmbito.length === 0) {
+    informe.resumen.ambitos_obtenidos = entidades.length;
+    informe.resumen.ambitos_no_obtenidos = 0;
+  } else if (typeof opciones.clasificarAmbitos === 'function') {
+    const mapaAmbitos = await opciones.clasificarAmbitos(pendientesAmbito);
+    for (const entidad of pendientesAmbito) {
+      const val = mapaAmbitos?.get?.(entidad.cod_entidad) ?? null;
+      if (SET_AMBITOS_VALIDOS.has(val)) entidad.ambito = val;
+    }
+    informe.resumen.ambitos_obtenidos = entidades.filter(e => Boolean(e.ambito)).length;
+    informe.resumen.ambitos_no_obtenidos = entidades.filter(e => !e.ambito).length;
+  } else if (opciones.clasificarAmbito === false) {
+    informe.resumen.ambitos_obtenidos = entidades.filter(e => Boolean(e.ambito)).length;
+    informe.resumen.ambitos_no_obtenidos = entidades.filter(e => !e.ambito).length;
+  } else {
+    console.log(`\nIniciando clasificación de ámbito con IA (${proveedorIAConfigurado()})...`);
+    await completarAmbitos(pendientesAmbito, informe);
+    informe.resumen.ambitos_obtenidos = entidades.filter(e => Boolean(e.ambito)).length;
+    informe.resumen.ambitos_no_obtenidos = entidades.filter(e => !e.ambito).length;
+    console.log(`Ámbitos obtenidos: ${informe.resumen.ambitos_obtenidos}`);
+    console.log(`Ámbitos no obtenidos: ${informe.resumen.ambitos_no_obtenidos}`);
+  }
 
   // ==========================================
   // 5C. RECHAZO DE ENTIDADES INCOMPLETAS TRAS PROCESAMIENTO

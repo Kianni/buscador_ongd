@@ -5,6 +5,75 @@ import fs from 'node:fs';
 import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
+const URL_CARTOCIUDAD_FIND = 'https://www.cartociudad.es/geocoder/api/geocoder/find';
+const URL_CARTOCIUDAD_REVERSE = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
+
+function extraerCoordsCartoCiudad(datos) {
+  if (!datos || typeof datos !== 'object') return { latitud: null, longitud: null };
+  let latitud = Number(datos.lat);
+  let longitud = Number(datos.lng);
+  if ((!Number.isFinite(latitud) || !Number.isFinite(longitud)) && typeof datos.geom === 'string') {
+    const m = /POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)/i.exec(datos.geom);
+    if (m) {
+      longitud = Number(m[1]);
+      latitud = Number(m[2]);
+    }
+  }
+  return { latitud, longitud };
+}
+
+async function buscarCoordenadasCartoCiudad(entidad, validar) {
+  const direccion = String(entidad.direccion ?? '').replace(/\s+/g, ' ').trim();
+  const municipio = String(entidad.en_localidad?.nombre ?? '').trim();
+  const provincia = String(entidad.en_localidad?.en_provincia?.nombre ?? '').trim();
+  const provinciaCodigo = String(entidad.en_localidad?.en_provincia?.codigo ?? '').trim();
+  if (!direccion || !municipio) {
+    return { consulta: null, latitud: null, longitud: null, codigo_postal: null, motivo: 'Falta la dirección o el municipio.' };
+  }
+
+  const direccionSimple = direccion.split(',')[0].trim();
+  const consultas = [...new Set([
+    [direccion, municipio, provincia && normalizar(provincia) !== normalizar(municipio) ? provincia : null, 'España'].filter(Boolean).join(', '),
+    direccionSimple && direccionSimple !== direccion ? [direccionSimple, municipio, 'España'].filter(Boolean).join(', ') : null,
+    [municipio, provincia && normalizar(provincia) !== normalizar(municipio) ? provincia : null, 'España'].filter(Boolean).join(', '),
+  ].filter(Boolean))];
+
+  for (const consulta of consultas) {
+    try {
+      const res = await fetch(`${URL_CARTOCIUDAD_FIND}?q=${encodeURIComponent(consulta)}`, {
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!res.ok) continue;
+      const datos = await res.json();
+      const { latitud, longitud } = extraerCoordsCartoCiudad(datos);
+      if (!validar(latitud, longitud)) continue;
+      const cp = /^\d{5}$/.test(String(datos.postalCode ?? '')) &&
+        (!provinciaCodigo || String(datos.postalCode).slice(0, 2) === provinciaCodigo)
+        ? String(datos.postalCode)
+        : null;
+      return { consulta, latitud, longitud, codigo_postal: cp, motivo: null, fuente: 'cartociudad' };
+    } catch {
+      // Siguiente consulta alternativa
+    }
+  }
+  return { consulta: consultas[0] ?? null, latitud: null, longitud: null, codigo_postal: null, motivo: 'CartoCiudad no devolvió coordenadas válidas.' };
+}
+
+async function buscarCodigoPostalCartoCiudad(latitud, longitud, provinciaCodigo) {
+  try {
+    const res = await fetch(
+      `${URL_CARTOCIUDAD_REVERSE}?lon=${encodeURIComponent(longitud)}&lat=${encodeURIComponent(latitud)}`,
+      { signal: AbortSignal.timeout(8000) },
+    );
+    if (!res.ok) return null;
+    const datos = await res.json();
+    const cp = String(datos?.postalCode ?? '').trim();
+    const provincia = String(provinciaCodigo ?? '');
+    return /^\d{5}$/.test(cp) && (!provincia || cp.slice(0, 2) === provincia) ? cp : null;
+  } catch {
+    return null;
+  }
+}
 
 
 const normalizar = texto => String(texto ?? '')
@@ -119,9 +188,10 @@ const BOTON_COORDENADAS = By.xpath(
 );
 const BOTON_DIRECCION = By.css('button[onclick="codeLatLng(1)"]');
 
-/** Crea un buscador Selenium reutilizable. `buscar(entidad)` devuelve coords o null. */
+/** Crea un buscador Selenium reutilizable con respaldo HTTP en CartoCiudad. `buscar(entidad)` devuelve coords o null. */
 export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, headless = true } = {}) {
   let driver = null;
+  let seleniumDisponible = true;
 
   async function buscarUnaVez(entidad) {
     const direccion = String(entidad.direccion ?? '').replace(/\s+/g, ' ').trim();
@@ -227,21 +297,25 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
 
   return {
     async buscar(entidad) {
-      if (!driver) driver = await crearNavegador(headless);
-      try {
-        return await buscarUnaVez(entidad);
-      } catch (error) {
-        if (/invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
-          try { await driver.quit(); } catch {}
-          driver = null;
+      if (seleniumDisponible) {
+        if (!driver) {
+          try { driver = await crearNavegador(headless); }
+          catch { seleniumDisponible = false; }
+        }
+        if (seleniumDisponible && driver) {
           try {
-            return await this.buscar(entidad);
-          } catch (reintentado) {
-            return { consulta: null, latitud: null, longitud: null, motivo: `Error de Selenium: ${reintentado.message}` };
+            const res = await buscarUnaVez(entidad);
+            if (res?.latitud != null && res?.longitud != null) return res;
+          } catch (error) {
+            if (/Wait timed out|invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
+              seleniumDisponible = false;
+              try { await driver.quit(); } catch {}
+              driver = null;
+            }
           }
         }
-        return { consulta: null, latitud: null, longitud: null, motivo: `Error de Selenium: ${error.message}` };
       }
+      return buscarCoordenadasCartoCiudad(entidad, validar);
     },
     async cerrar() {
       if (driver) {
@@ -250,11 +324,18 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
       }
     },
     async buscarCodigoPostal(latitud, longitud, municipio, provinciaCodigo) {
-      try {
-        return await buscarCodigoPostal(latitud, longitud, municipio, provinciaCodigo);
-      } catch {
-        return null;
+      if (seleniumDisponible) {
+        try {
+          const cp = await buscarCodigoPostal(latitud, longitud, municipio, provinciaCodigo);
+          if (cp) return cp;
+        } catch (error) {
+          if (/Wait timed out|invalid session id|session deleted|not connected to devtools|disconnected/i.test(error?.message ?? '')) {
+            seleniumDisponible = false;
+            if (driver) { try { await driver.quit(); } catch {} driver = null; }
+          }
+        }
       }
+      return buscarCodigoPostalCartoCiudad(latitud, longitud, provinciaCodigo);
     },
   };
 }

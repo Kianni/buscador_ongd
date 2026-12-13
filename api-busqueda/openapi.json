@@ -1,0 +1,852 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API de Búsqueda de ONGD — API REST",
+    "version": "1.0.0",
+    "description": "API REST independiente de consulta sobre el almacén unificado de entidades del Buscador de ONGD. Expone dos funciones completamente independientes que no interactúan entre sí: (1) búsqueda por filtros (`GET /api/busqueda`), que devuelve únicamente datos descriptivos y administrativos sin coordenadas geográficas (`latitud` ni `longitud`); y (2) consulta de mapa (`GET /api/mapa`), que devuelve sin filtros todos los registros geolocalizados con únicamente los campos esenciales para las etiquetas/popups de OpenLayers."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3001",
+      "description": "Servidor local por defecto de la API de Búsqueda"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Búsqueda",
+      "description": "Búsqueda por filtros (sin coordenadas geográficas) y catálogo de valores disponibles."
+    },
+    {
+      "name": "Mapa",
+      "description": "Consulta sin filtros de todos los puntos geolocalizados para OpenLayers, independiente de la búsqueda."
+    },
+    {
+      "name": "Sistema",
+      "description": "Estado del servicio y documentación OpenAPI."
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Comprobar estado del servicio",
+        "description": "Devuelve el estado operativo de la API de Búsqueda y el tipo de almacén conectado (`supabase` o `memoria`).",
+        "operationId": "obtenerHealth",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaHealth"
+                },
+                "example": {
+                  "estado": "ok",
+                  "servicio": "api-busqueda",
+                  "almacen": "supabase"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Obtener especificación OpenAPI",
+        "description": "Devuelve este documento OpenAPI 3.0.3 en formato JSON.",
+        "operationId": "obtenerOpenApi",
+        "responses": {
+          "200": {
+            "description": "Especificación OpenAPI 3.0.3 en JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "tags": ["Sistema"],
+        "summary": "Documentación interactiva Swagger UI",
+        "description": "Sirve la interfaz Swagger UI conectada a `/openapi.json`.",
+        "operationId": "obtenerDocs",
+        "responses": {
+          "200": {
+            "description": "Página HTML con Swagger UI.",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/busqueda": {
+      "get": {
+        "tags": ["Búsqueda"],
+        "summary": "Buscar entidades por filtros",
+        "description": "Ejecuta una búsqueda combinable con AND sobre las entidades del almacén. Todos los filtros son opcionales. Por contrato de diseño, los resultados nunca incluyen `latitud` ni `longitud`.",
+        "operationId": "buscarEntidades",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Texto libre: busca coincidencia parcial insensible a mayúsculas y tildes en `nombre`, `descripcion` o `direccion`.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "ocupacional"
+          },
+          {
+            "name": "nombre",
+            "in": "query",
+            "required": false,
+            "description": "Coincidencia parcial insensible a mayúsculas sobre el nombre de la entidad.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "Costera"
+          },
+          {
+            "name": "ambito",
+            "in": "query",
+            "required": false,
+            "description": "Ámbito de actuación exacto del enum `ambito`.",
+            "schema": {
+              "$ref": "#/components/schemas/Ambito"
+            },
+            "example": "DISCAPACIDAD"
+          },
+          {
+            "name": "provincia",
+            "in": "query",
+            "required": false,
+            "description": "Código INE de provincia (2 dígitos, p. ej. `46`, `08`, `35`) o nombre parcial de provincia (p. ej. `Valencia`).",
+            "schema": {
+              "type": "string"
+            },
+            "example": "46"
+          },
+          {
+            "name": "localidad",
+            "in": "query",
+            "required": false,
+            "description": "Código INE de localidad (5 dígitos, p. ej. `46145`) o nombre parcial de localidad (p. ej. `Barcelona`).",
+            "schema": {
+              "type": "string"
+            },
+            "example": "46145"
+          },
+          {
+            "name": "codigo_postal",
+            "in": "query",
+            "required": false,
+            "description": "Código postal español exacto de 5 dígitos.",
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{5}$"
+            },
+            "example": "46800"
+          },
+          {
+            "name": "fuente",
+            "in": "query",
+            "required": false,
+            "description": "Fuente autonómica de procedencia (`CAT`, `CV` o `CAN`).",
+            "schema": {
+              "$ref": "#/components/schemas/Fuente"
+            },
+            "example": "CV"
+          },
+          {
+            "name": "limite",
+            "in": "query",
+            "required": false,
+            "description": "Número máximo de resultados a devolver (entre 1 y 500).",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "example": 25
+          },
+          {
+            "name": "desplazamiento",
+            "in": "query",
+            "required": false,
+            "description": "Número de resultados iniciales a omitir para paginación (entero >= 0).",
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Resultados de la búsqueda ordenados por nombre (sin `latitud` ni `longitud`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaBusqueda"
+                },
+                "example": {
+                  "total": 1,
+                  "devueltos": 1,
+                  "filtros_aplicados": {
+                    "ambito": "DISCAPACIDAD",
+                    "provincia": "46"
+                  },
+                  "resultados": [
+                    {
+                      "cod_entidad": "CV:310",
+                      "nombre": "CENTRO OCUPACIONAL LA COSTERA CANAL",
+                      "ambito": "DISCAPACIDAD",
+                      "direccion": "calle VALERIO CATULO, 1",
+                      "codigo_postal": "46800",
+                      "localidad": {
+                        "codigo": "46145",
+                        "nombre": "Xàtiva"
+                      },
+                      "provincia": {
+                        "codigo": "46",
+                        "nombre": "València/Valencia"
+                      },
+                      "descripcion": "Centro ocupacional de atención a personas con diversidad funcional.",
+                      "contacto": "962270000",
+                      "url": null,
+                      "fuente": "CV"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetro de consulta no válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "examples": {
+                  "ambitoInvalido": {
+                    "summary": "Ámbito fuera del enum",
+                    "value": {
+                      "error": "PARAMETRO_NO_VALIDO",
+                      "mensaje": "El parámetro \"ambito\" tiene un valor no válido: \"OTRO\".",
+                      "detalles": {
+                        "parametro": "ambito",
+                        "valor": "OTRO"
+                      }
+                    }
+                  },
+                  "codigoPostalInvalido": {
+                    "summary": "Código postal mal formado",
+                    "value": {
+                      "error": "PARAMETRO_NO_VALIDO",
+                      "mensaje": "El parámetro \"codigo_postal\" debe contener exactamente 5 dígitos.",
+                      "detalles": {
+                        "parametro": "codigo_postal",
+                        "valor": "4680"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /api/busqueda."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error de configuración de credenciales o error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de comunicación o fallo devuelto por el almacén Supabase.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/busqueda/filtros": {
+      "get": {
+        "tags": ["Búsqueda"],
+        "summary": "Obtener catálogo auxiliar de filtros",
+        "description": "Devuelve los valores disponibles de ámbitos, fuentes, provincias y localidades para poblar los desplegables del formulario de búsqueda.",
+        "operationId": "obtenerFiltrosBusqueda",
+        "responses": {
+          "200": {
+            "description": "Catálogo de filtros disponibles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FiltrosDisponibles"
+                },
+                "example": {
+                  "ambitos": [
+                    "MAYORES",
+                    "DISCAPACIDAD",
+                    "SALUD_MENTAL",
+                    "INFANCIA_Y_JUVENTUD",
+                    "MUJER",
+                    "MIGRACION",
+                    "INCLUSION_SOCIAL",
+                    "EDUCACION_Y_FORMACION",
+                    "EMPLEO_E_INSERCION_LABORAL",
+                    "SALUD_Y_ATENCION_SOCIOSANITARIA",
+                    "VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA",
+                    "CULTURA_Y_DESARROLLO_COMUNITARIO"
+                  ],
+                  "fuentes": ["CAN", "CAT", "CV"],
+                  "provincias": [
+                    { "codigo": "08", "nombre": "Barcelona" },
+                    { "codigo": "35", "nombre": "Las Palmas" },
+                    { "codigo": "46", "nombre": "València/Valencia" }
+                  ],
+                  "localidades": [
+                    { "codigo": "08019", "nombre": "Barcelona", "provincia_codigo": "08" },
+                    { "codigo": "35016", "nombre": "Las Palmas de Gran Canaria", "provincia_codigo": "35" },
+                    { "codigo": "46145", "nombre": "Xàtiva", "provincia_codigo": "46" }
+                  ]
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno o de credenciales del almacén.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error al consultar el almacén Supabase.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/mapa": {
+      "get": {
+        "tags": ["Mapa"],
+        "summary": "Obtener todos los puntos geolocalizados para el mapa (sin filtros)",
+        "description": "Operación completamente independiente de `/api/busqueda`. Consulta TODOS los registros del almacén con coordenadas válidas (`latitud` y `longitud` no nulas) sin aplicar filtros, devolviendo exclusivamente los 8 campos esenciales para pintar marcadores y etiquetas/popups en OpenLayers. Si se envía cualquier parámetro en la query string, responde con HTTP 400 (`PARAMETRO_NO_VALIDO`).",
+        "operationId": "obtenerPuntosMapa",
+        "responses": {
+          "200": {
+            "description": "Listado completo de puntos geolocalizados con sus campos esenciales de etiqueta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaMapa"
+                },
+                "example": {
+                  "total": 1,
+                  "puntos": [
+                    {
+                      "cod_entidad": "CV:310",
+                      "nombre": "CENTRO OCUPACIONAL LA COSTERA CANAL",
+                      "ambito": "DISCAPACIDAD",
+                      "direccion": "calle VALERIO CATULO, 1",
+                      "localidad": "Xàtiva",
+                      "provincia": "València/Valencia",
+                      "latitud": 38.9889,
+                      "longitud": -0.5189
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Se enviaron parámetros de filtro en una operación que no admite filtros.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "PARAMETRO_NO_VALIDO",
+                  "mensaje": "GET /api/mapa es una consulta sin filtros independiente de la búsqueda y no admite parámetros de consulta.",
+                  "detalles": {
+                    "parametros": ["provincia"]
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno o de credenciales del almacén.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error al consultar el almacén Supabase.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Ambito": {
+        "type": "string",
+        "description": "Valores válidos del enum SQL `ambito` definido en `db/schema.sql`.",
+        "enum": [
+          "MAYORES",
+          "DISCAPACIDAD",
+          "SALUD_MENTAL",
+          "INFANCIA_Y_JUVENTUD",
+          "MUJER",
+          "MIGRACION",
+          "INCLUSION_SOCIAL",
+          "EDUCACION_Y_FORMACION",
+          "EMPLEO_E_INSERCION_LABORAL",
+          "SALUD_Y_ATENCION_SOCIOSANITARIA",
+          "VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA",
+          "CULTURA_Y_DESARROLLO_COMUNITARIO"
+        ],
+        "example": "DISCAPACIDAD"
+      },
+      "Fuente": {
+        "type": "string",
+        "description": "Identificador de la fuente autonómica de procedencia.",
+        "enum": ["CAN", "CAT", "CV"],
+        "example": "CV"
+      },
+      "LocalidadResumen": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["codigo", "nombre"],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código INE de municipio (5 dígitos).",
+            "example": "46145"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial de la localidad.",
+            "example": "Xàtiva"
+          }
+        }
+      },
+      "ProvinciaResumen": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["codigo", "nombre"],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "description": "Código INE de provincia (2 dígitos).",
+            "example": "46"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial de la provincia.",
+            "example": "València/Valencia"
+          }
+        }
+      },
+      "LocalidadCatalogo": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["codigo", "nombre", "provincia_codigo"],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "example": "46145"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Xàtiva"
+          },
+          "provincia_codigo": {
+            "type": "string",
+            "example": "46"
+          }
+        }
+      },
+      "ResultadoBusqueda": {
+        "type": "object",
+        "description": "Entidad devuelta por la búsqueda por filtros. Nunca incluye `latitud` ni `longitud`.",
+        "additionalProperties": false,
+        "required": [
+          "cod_entidad",
+          "nombre",
+          "ambito",
+          "direccion",
+          "codigo_postal",
+          "localidad",
+          "provincia",
+          "descripcion",
+          "contacto",
+          "url",
+          "fuente"
+        ],
+        "properties": {
+          "cod_entidad": {
+            "type": "string",
+            "example": "CV:310"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "CENTRO OCUPACIONAL LA COSTERA CANAL"
+          },
+          "ambito": {
+            "allOf": [{ "$ref": "#/components/schemas/Ambito" }],
+            "nullable": true
+          },
+          "direccion": {
+            "type": "string",
+            "nullable": true,
+            "example": "calle VALERIO CATULO, 1"
+          },
+          "codigo_postal": {
+            "type": "string",
+            "nullable": true,
+            "example": "46800"
+          },
+          "localidad": {
+            "$ref": "#/components/schemas/LocalidadResumen"
+          },
+          "provincia": {
+            "$ref": "#/components/schemas/ProvinciaResumen"
+          },
+          "descripcion": {
+            "type": "string",
+            "nullable": true,
+            "example": "Centro ocupacional de atención a personas con diversidad funcional."
+          },
+          "contacto": {
+            "type": "string",
+            "nullable": true,
+            "example": "962270000"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "fuente": {
+            "$ref": "#/components/schemas/Fuente"
+          }
+        }
+      },
+      "RespuestaBusqueda": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["total", "devueltos", "filtros_aplicados", "resultados"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Número total de entidades que cumplen los filtros (antes de aplicar paginación).",
+            "example": 12
+          },
+          "devueltos": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Número de entidades incluidas en esta página de resultados.",
+            "example": 12
+          },
+          "filtros_aplicados": {
+            "type": "object",
+            "description": "Mapa de filtros efectivos aplicados en la consulta.",
+            "additionalProperties": true,
+            "example": {
+              "ambito": "DISCAPACIDAD",
+              "provincia": "46"
+            }
+          },
+          "resultados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultadoBusqueda"
+            }
+          }
+        }
+      },
+      "PuntoMapa": {
+        "type": "object",
+        "description": "Marcador geolocalizado para OpenLayers con exclusivamente los 8 campos esenciales para posicionamiento y etiqueta/popup.",
+        "additionalProperties": false,
+        "required": [
+          "cod_entidad",
+          "nombre",
+          "ambito",
+          "direccion",
+          "localidad",
+          "provincia",
+          "latitud",
+          "longitud"
+        ],
+        "properties": {
+          "cod_entidad": {
+            "type": "string",
+            "example": "CV:310"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "CENTRO OCUPACIONAL LA COSTERA CANAL"
+          },
+          "ambito": {
+            "allOf": [{ "$ref": "#/components/schemas/Ambito" }],
+            "nullable": true
+          },
+          "direccion": {
+            "type": "string",
+            "nullable": true,
+            "example": "calle VALERIO CATULO, 1"
+          },
+          "localidad": {
+            "type": "string",
+            "example": "Xàtiva"
+          },
+          "provincia": {
+            "type": "string",
+            "example": "València/Valencia"
+          },
+          "latitud": {
+            "type": "number",
+            "format": "double",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 38.9889
+          },
+          "longitud": {
+            "type": "number",
+            "format": "double",
+            "minimum": -180,
+            "maximum": 180,
+            "example": -0.5189
+          }
+        }
+      },
+      "RespuestaMapa": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["total", "puntos"],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Número total de entidades geolocalizadas devueltas.",
+            "example": 42
+          },
+          "puntos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PuntoMapa"
+            }
+          }
+        }
+      },
+      "FiltrosDisponibles": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["ambitos", "fuentes", "provincias", "localidades"],
+        "properties": {
+          "ambitos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Ambito"
+            }
+          },
+          "fuentes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Fuente"
+            }
+          },
+          "provincias": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvinciaResumen"
+            }
+          },
+          "localidades": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LocalidadCatalogo"
+            }
+          }
+        }
+      },
+      "RespuestaHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["estado", "servicio", "almacen"],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": ["ok"],
+            "example": "ok"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": ["api-busqueda"],
+            "example": "api-busqueda"
+          },
+          "almacen": {
+            "type": "string",
+            "enum": ["supabase", "memoria"],
+            "example": "supabase"
+          }
+        }
+      },
+      "ErrorRespuesta": {
+        "type": "object",
+        "required": ["error", "mensaje"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Código estable de error.",
+            "example": "PARAMETRO_NO_VALIDO"
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Descripción legible del error.",
+            "example": "El parámetro \"codigo_postal\" debe contener exactamente 5 dígitos."
+          },
+          "detalles": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Información adicional opcional sobre el error."
+          }
+        }
+      }
+    }
+  }
+}

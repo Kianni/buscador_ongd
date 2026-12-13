@@ -1,0 +1,1015 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API de Carga de ONGD",
+    "version": "1.0.0",
+    "description": "API REST encargada de orquestar la carga de datos de ONGD siguiendo la arquitectura de la 2ª entrega: Frontend → API de Carga → Wrappers HTTP independientes por comunidad (CAN en JSON, CAT en XML, CV en CSV) → Extractores de transformación, limpieza, geocodificación y validación contra el esquema común → Almacén de datos (Supabase o memoria). Para cada fuente cargada devuelve el informe estructurado, los ficheros descargables (TSV e informe en texto) y las entidades válidas subidas a la base de datos."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3000",
+      "description": "Servidor local por defecto de la API de Carga"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Comprobar estado del servicio",
+        "description": "Devuelve el estado operativo de la API de Carga y el tipo de almacén activo.",
+        "operationId": "obtenerHealth",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaHealth"
+                },
+                "example": {
+                  "estado": "ok",
+                  "servicio": "api-carga",
+                  "almacen": "memoria"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Obtener especificación OpenAPI",
+        "description": "Devuelve este documento OpenAPI 3.0.3 en formato JSON.",
+        "operationId": "obtenerOpenApi",
+        "responses": {
+          "200": {
+            "description": "Especificación OpenAPI 3.0.3 en JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/fuentes": {
+      "get": {
+        "summary": "Listar fuentes de datos disponibles",
+        "description": "Devuelve el catálogo de fuentes soportadas (CAT, CV y CAN), su formato, tipo de contenido y si existe archivo por defecto en la carpeta de datos.",
+        "operationId": "listarFuentes",
+        "responses": {
+          "200": {
+            "description": "Lista de fuentes configuradas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FuenteDescripcion"
+                  }
+                },
+                "example": [
+                  {
+                    "id": "CAT",
+                    "nombre": "Catalunya",
+                    "formato": "XML",
+                    "contentType": "application/xml",
+                    "disponible": true,
+                    "motivo": null,
+                    "archivoPorDefecto": "Entitats_ONGD_pretty.xml",
+                    "hayArchivoPorDefecto": true
+                  },
+                  {
+                    "id": "CV",
+                    "nombre": "Comunitat Valenciana",
+                    "formato": "CSV",
+                    "contentType": "text/csv",
+                    "disponible": true,
+                    "motivo": null,
+                    "archivoPorDefecto": "entidades_CV.csv",
+                    "hayArchivoPorDefecto": true
+                  },
+                  {
+                    "id": "CAN",
+                    "nombre": "Canarias",
+                    "formato": "JSON",
+                    "contentType": "application/json",
+                    "disponible": true,
+                    "motivo": null,
+                    "archivoPorDefecto": "datos-abiertos-csv-segundo-trimestre26.json",
+                    "hayArchivoPorDefecto": true
+                  }
+                ]
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacen/estado": {
+      "get": {
+        "summary": "Consultar estado del almacén",
+        "description": "Devuelve el tipo de almacén activo, las fuentes actualmente cargadas y los contadores totales de entidades, localidades y provincias.",
+        "operationId": "obtenerEstadoAlmacen",
+        "responses": {
+          "200": {
+            "description": "Estado actual del almacén de datos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstadoAlmacen"
+                },
+                "example": {
+                  "almacen": "memoria",
+                  "fuentes": [
+                    {
+                      "fuente": "CV",
+                      "cargada_en": "2026-05-01T10:00:00.000Z",
+                      "cargados": 10
+                    }
+                  ],
+                  "totales": {
+                    "entidades": 10,
+                    "localidades": 8,
+                    "provincias": 3
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de comunicación con el almacén externo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/carga": {
+      "post": {
+        "summary": "Ejecutar la carga de una o varias fuentes",
+        "description": "Recibe una o más fuentes a cargar (con contenido crudo opcional o leyendo el archivo por defecto). Envía cada archivo al Wrapper HTTP correspondiente, aplica el extractor y las validaciones del esquema común, inserta las entidades válidas en el almacén, guarda los TXT en disco y devuelve informe, entregables descargables y entidades cargadas.",
+        "operationId": "cargarFuentes",
+        "requestBody": {
+          "required": true,
+          "description": "Lista de fuentes a procesar y opciones opcionales de carga.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PeticionCarga"
+              },
+              "example": {
+                "fuentes": [
+                  {
+                    "fuente": "CV"
+                  },
+                  {
+                    "fuente": "CAN",
+                    "contenido": "[{\"numero_registro\":\"ERE2026CA00001\",\"denominacion\":\"Asociación de Prueba\",\"area_nombre\":\"Discapacidad\"}]"
+                  }
+                ],
+                "mostrarSelenium": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado individual por cada fuente solicitada y estado actualizado del almacén.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaCarga"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Petición JSON mal formada, Content-Type inválido, lista de fuentes vacía o fuentes repetidas.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "PETICION_NO_VALIDA",
+                  "mensaje": "Indique al menos una fuente en \"fuentes\"."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de conexión con el almacén.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/almacen": {
+      "delete": {
+        "summary": "Vaciar el almacén de datos",
+        "description": "Elimina todas las entidades, localidades, provincias y marcas de carga del almacén para permitir recargar las fuentes. Exige la cabecera `X-Confirmar: borrar`.",
+        "operationId": "borrarAlmacen",
+        "parameters": [
+          {
+            "name": "X-Confirmar",
+            "in": "header",
+            "required": true,
+            "description": "Cabecera de confirmación explícita. Debe tener el valor literal `borrar`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "borrar"
+              ]
+            },
+            "example": "borrar"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Almacén vaciado correctamente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultadoBorrado"
+                },
+                "example": {
+                  "borrado": {
+                    "entidades": 10,
+                    "localidades": 8,
+                    "provincias": 3,
+                    "fuentes": 1
+                  },
+                  "estado": {
+                    "almacen": "memoria",
+                    "fuentes": [],
+                    "totales": {
+                      "entidades": 0,
+                      "localidades": 0,
+                      "provincias": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Falta la cabecera obligatoria `X-Confirmar: borrar`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "CONFIRMACION_REQUERIDA",
+                  "mensaje": "Falta la cabecera X-Confirmar: borrar."
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error de comunicación con el almacén externo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Ambito": {
+        "type": "string",
+        "description": "Ámbito de actuación normalizado según el esquema común global.",
+        "enum": [
+          "MAYORES",
+          "DISCAPACIDAD",
+          "SALUD_MENTAL",
+          "INFANCIA_Y_JUVENTUD",
+          "MUJER",
+          "MIGRACION",
+          "INCLUSION_SOCIAL",
+          "EDUCACION_Y_FORMACION",
+          "EMPLEO_E_INSERCION_LABORAL",
+          "SALUD_Y_ATENCION_SOCIOSANITARIA",
+          "VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA",
+          "CULTURA_Y_DESARROLLO_COMUNITARIO"
+        ],
+        "example": "INCLUSION_SOCIAL"
+      },
+      "Provincia": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[0-9]{2}$",
+            "description": "Código INE de provincia de 2 dígitos.",
+            "example": "46"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial de la provincia.",
+            "example": "València/Valencia"
+          }
+        }
+      },
+      "Localidad": {
+        "type": "object",
+        "required": [
+          "codigo",
+          "nombre",
+          "en_provincia"
+        ],
+        "properties": {
+          "codigo": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$",
+            "description": "Código INE de municipio de 5 dígitos.",
+            "example": "46250"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Nombre oficial del municipio.",
+            "example": "València"
+          },
+          "en_provincia": {
+            "$ref": "#/components/schemas/Provincia"
+          }
+        }
+      },
+      "Entidad": {
+        "type": "object",
+        "description": "Entidad ONGD normalizada conforme al esquema global.",
+        "required": [
+          "cod_entidad",
+          "nombre",
+          "ambito",
+          "direccion",
+          "codigo_postal",
+          "longitud",
+          "latitud",
+          "en_localidad"
+        ],
+        "properties": {
+          "cod_entidad": {
+            "type": "string",
+            "description": "Identificador único prefijado por comunidad (CAT:, CV:, CAN:).",
+            "example": "CV:1491"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Accem - V.T. colect. desfavorecidos Cuenca"
+          },
+          "ambito": {
+            "$ref": "#/components/schemas/Ambito"
+          },
+          "direccion": {
+            "type": "string",
+            "example": "C/ Cuenca, nº 89, planta 1ª pta. 2"
+          },
+          "codigo_postal": {
+            "type": "string",
+            "pattern": "^[0-9]{5}$",
+            "example": "46007"
+          },
+          "longitud": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180,
+            "example": -0.389809
+          },
+          "latitud": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90,
+            "example": 39.462275
+          },
+          "descripcion": {
+            "type": "string",
+            "nullable": true,
+            "example": "VIVIENDAS TUTELADAS"
+          },
+          "contacto": {
+            "type": "string",
+            "nullable": true,
+            "example": "963496977, agomezc@accem.es"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "example": "https://www.accem.es"
+          },
+          "en_localidad": {
+            "$ref": "#/components/schemas/Localidad"
+          }
+        }
+      },
+      "FuenteDescripcion": {
+        "type": "object",
+        "required": [
+          "id",
+          "nombre",
+          "formato",
+          "contentType",
+          "disponible",
+          "motivo",
+          "archivoPorDefecto",
+          "hayArchivoPorDefecto"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "CAT",
+              "CV",
+              "CAN"
+            ],
+            "example": "CV"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Comunitat Valenciana"
+          },
+          "formato": {
+            "type": "string",
+            "enum": [
+              "XML",
+              "CSV",
+              "JSON"
+            ],
+            "example": "CSV"
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "application/xml",
+              "text/csv",
+              "application/json"
+            ],
+            "example": "text/csv"
+          },
+          "disponible": {
+            "type": "boolean",
+            "example": true
+          },
+          "motivo": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "archivoPorDefecto": {
+            "type": "string",
+            "example": "entidades_CV.csv"
+          },
+          "hayArchivoPorDefecto": {
+            "type": "boolean",
+            "example": true
+          }
+        }
+      },
+      "FuenteCargaInput": {
+        "type": "object",
+        "required": [
+          "fuente"
+        ],
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "description": "Identificador de la fuente a cargar (CAT, CV o CAN).",
+            "example": "CV"
+          },
+          "contenido": {
+            "type": "string",
+            "description": "Contenido crudo opcional del archivo (XML, CSV o JSON). Si se omite, la API lee el archivo por defecto configurado en DATA_DIR."
+          }
+        }
+      },
+      "PeticionCarga": {
+        "type": "object",
+        "required": [
+          "fuentes"
+        ],
+        "properties": {
+          "fuentes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/FuenteCargaInput"
+            }
+          },
+          "mostrarSelenium": {
+            "type": "boolean",
+            "default": false,
+            "description": "Si es true, abre Chrome visible cuando se ejecuta la geocodificación con Selenium."
+          }
+        }
+      },
+      "ResumenCarga": {
+        "type": "object",
+        "required": [
+          "leidos",
+          "cargados",
+          "rechazados",
+          "duplicados",
+          "con_reparaciones",
+          "con_avisos"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "leidos": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 12
+          },
+          "cargados": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 10
+          },
+          "rechazados": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 0
+          },
+          "duplicados": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2
+          },
+          "con_reparaciones": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 4
+          },
+          "con_avisos": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 1
+          },
+          "por_categoria": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "InformeCarga": {
+        "type": "object",
+        "required": [
+          "fuente",
+          "resumen",
+          "rechazados",
+          "duplicados",
+          "reparados",
+          "avisos"
+        ],
+        "additionalProperties": true,
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "example": "Comunitat Valenciana"
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenCarga"
+          },
+          "rechazados": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "duplicados": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "posibles_duplicados": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "reparados": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "avisos": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "geolocalizacion": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          },
+          "marcadores_sin_dato": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "sin_dato_en_origen": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        }
+      },
+      "EntregaDescargable": {
+        "type": "object",
+        "description": "Contenidos de texto plano listos para descargar desde la interfaz (entidades en formato TSV e informe legible).",
+        "required": [
+          "datosTxt",
+          "informeTxt"
+        ],
+        "properties": {
+          "datosTxt": {
+            "type": "string",
+            "description": "Contenido TSV de las entidades válidas cargadas (equivalente a Datos_<FUENTE>.txt)."
+          },
+          "informeTxt": {
+            "type": "string",
+            "description": "Informe completo de carga en texto plano (equivalente a Informe_<FUENTE>.txt)."
+          }
+        }
+      },
+      "ResultadoCargaFuente": {
+        "type": "object",
+        "required": [
+          "fuente",
+          "estado",
+          "mensaje"
+        ],
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "example": "CV"
+          },
+          "nombre": {
+            "type": "string",
+            "example": "Comunitat Valenciana"
+          },
+          "estado": {
+            "type": "string",
+            "enum": [
+              "cargada",
+              "ya_cargada",
+              "no_disponible",
+              "error_datos",
+              "error_wrapper",
+              "error_almacen",
+              "desconocida"
+            ],
+            "example": "cargada"
+          },
+          "mensaje": {
+            "type": "string",
+            "example": "10 entidades cargadas. Los TXT se han guardado en output."
+          },
+          "resumen": {
+            "$ref": "#/components/schemas/ResumenCarga"
+          },
+          "subida": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Estadísticas devueltas por el almacén al insertar la fuente."
+          },
+          "informe": {
+            "$ref": "#/components/schemas/InformeCarga"
+          },
+          "entrega": {
+            "$ref": "#/components/schemas/EntregaDescargable"
+          },
+          "entidades": {
+            "type": "array",
+            "description": "Entidades válidas que se han subido al almacén.",
+            "items": {
+              "$ref": "#/components/schemas/Entidad"
+            }
+          },
+          "archivos": {
+            "type": "object",
+            "properties": {
+              "datos": {
+                "type": "string",
+                "example": "/ruta/data/output/entrega/Datos_CV.txt"
+              },
+              "informe": {
+                "type": "string",
+                "example": "/ruta/data/output/entrega/Informe_CV.txt"
+              }
+            }
+          }
+        }
+      },
+      "RespuestaCarga": {
+        "type": "object",
+        "required": [
+          "resultados",
+          "estado"
+        ],
+        "properties": {
+          "resultados": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultadoCargaFuente"
+            }
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoAlmacen"
+          }
+        }
+      },
+      "EstadoAlmacen": {
+        "type": "object",
+        "required": [
+          "almacen",
+          "fuentes",
+          "totales"
+        ],
+        "properties": {
+          "almacen": {
+            "type": "string",
+            "enum": [
+              "memoria",
+              "supabase"
+            ],
+            "example": "memoria"
+          },
+          "fuentes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "fuente",
+                "cargada_en",
+                "cargados"
+              ],
+              "properties": {
+                "fuente": {
+                  "type": "string",
+                  "example": "CV"
+                },
+                "cargada_en": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "cargados": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "example": 10
+                }
+              }
+            }
+          },
+          "totales": {
+            "type": "object",
+            "required": [
+              "entidades",
+              "localidades",
+              "provincias"
+            ],
+            "properties": {
+              "entidades": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 10
+              },
+              "localidades": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 8
+              },
+              "provincias": {
+                "type": "integer",
+                "minimum": 0,
+                "example": 3
+              }
+            }
+          }
+        }
+      },
+      "ResultadoBorrado": {
+        "type": "object",
+        "required": [
+          "borrado",
+          "estado"
+        ],
+        "properties": {
+          "borrado": {
+            "type": "object",
+            "required": [
+              "entidades",
+              "localidades",
+              "provincias",
+              "fuentes"
+            ],
+            "properties": {
+              "entidades": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "localidades": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "provincias": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fuentes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "estado": {
+            "$ref": "#/components/schemas/EstadoAlmacen"
+          }
+        }
+      },
+      "RespuestaHealth": {
+        "type": "object",
+        "required": [
+          "estado",
+          "servicio",
+          "almacen"
+        ],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ],
+            "example": "ok"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "api-carga"
+            ],
+            "example": "api-carga"
+          },
+          "almacen": {
+            "type": "string",
+            "enum": [
+              "memoria",
+              "supabase"
+            ],
+            "example": "memoria"
+          }
+        }
+      },
+      "ErrorRespuesta": {
+        "type": "object",
+        "required": [
+          "error",
+          "mensaje"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Código estable de error.",
+            "example": "PETICION_NO_VALIDA"
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Descripción legible del error.",
+            "example": "Indique al menos una fuente en \"fuentes\"."
+          }
+        }
+      }
+    }
+  }
+}

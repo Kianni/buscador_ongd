@@ -4,3 +4,4 @@
 __pycache__/
 node_modules/
 /se-metadata.json
+data/output/almacen-local.json

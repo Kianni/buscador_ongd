@@ -1,4 +1,4 @@
-// Lógica de carga: extraer -> validar -> subir al almacén. Independiente del servidor HTTP.
+// Lógica de carga: wrapper HTTP -> extraer -> validar -> subir al almacén. Independiente del servidor HTTP.
 import { fuentePorId, leerArchivoPorDefecto } from './fuentes.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,8 +6,61 @@ import { problemasDeEntidad } from './validar.mjs';
 import { ErrorAlmacen } from './almacen-memoria.mjs';
 import { aTsv, textoInforme } from '../tools/exportar-entrega.mjs';
 
+const WRAPPER_URLS_DEFECTO = Object.freeze({
+  CAN: 'http://127.0.0.1:3002/api/wrapper/can',
+  CAT: 'http://127.0.0.1:3003/api/wrapper/cat',
+  CV: 'http://127.0.0.1:3004/api/wrapper/cv',
+});
+
+async function invocarWrapper(fuente, texto, opciones) {
+  const urls = opciones.wrapperUrls ?? WRAPPER_URLS_DEFECTO;
+  const url = urls[fuente.id];
+  if (!url) {
+    return {
+      ok: false,
+      estado: 'error_wrapper',
+      mensaje: `No hay URL de wrapper configurada para ${fuente.nombre}.`,
+    };
+  }
+
+  const fetchFn = opciones.fetchFn ?? fetch;
+  let resp;
+  try {
+    resp = await fetchFn(url, {
+      method: 'POST',
+      headers: { 'Content-Type': fuente.contentType },
+      body: texto,
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      estado: 'error_wrapper',
+      mensaje: `No se pudo conectar con el wrapper de ${fuente.nombre} (${url}): ${e.message}`,
+    };
+  }
+
+  const cuerpo = await resp.json().catch(() => null);
+  if (resp.status >= 400 && resp.status < 500) {
+    return {
+      ok: false,
+      estado: 'error_datos',
+      mensaje: cuerpo?.mensaje || `El wrapper de ${fuente.nombre} rechazó los datos de entrada (HTTP ${resp.status}).`,
+    };
+  }
+
+  if (!resp.ok || !cuerpo || !Array.isArray(cuerpo.registros)) {
+    return {
+      ok: false,
+      estado: 'error_wrapper',
+      mensaje: cuerpo?.mensaje || `Respuesta inválida del wrapper de ${fuente.nombre} (HTTP ${resp.status}).`,
+    };
+  }
+
+  return { ok: true, registros: cuerpo.registros };
+}
+
 // Estados de cada fuente en la respuesta:
-//   cargada | ya_cargada | no_disponible | error_datos | error_almacen | desconocida
+//   cargada | ya_cargada | no_disponible | error_datos | error_wrapper | error_almacen | desconocida
 async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {}) {
   const fuente = fuentePorId(peticion.fuente);
   if (!fuente) return { fuente: peticion.fuente, estado: 'desconocida', mensaje: `Fuente desconocida: "${peticion.fuente}".` };
@@ -22,25 +75,32 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {})
   let texto;
   try {
     texto = typeof peticion.contenido === 'string' && peticion.contenido !== ''
-      ? peticion.contenido.replace(/^﻿/, '')
+      ? peticion.contenido.replace(/^\uFEFF/, '')
       : leerArchivoPorDefecto(fuente, dirDatos);
   } catch (e) {
     return { ...base, estado: 'error_datos', mensaje: e.message };
   }
 
+  let entradaExtractor = texto;
+  if (opciones.usarWrappers !== false) {
+    const resWrapper = await invocarWrapper(fuente, texto, opciones);
+    if (!resWrapper.ok) {
+      return { ...base, estado: resWrapper.estado, mensaje: resWrapper.mensaje };
+    }
+    entradaExtractor = resWrapper.registros;
+  }
+
   let resultado;
   try {
-    const opcionesExtractor = fuente.id === 'CAT'
-      ? { headless: !opciones.mostrarSelenium }
-      : fuente.id === 'CAN'
-      ? {
-        headless: !opciones.mostrarSelenium,
-        ...(opciones.geocodificarLocalizacion ? { geocodificar: true } : {}),
-      }
-      : fuente.id === 'CV' && opciones.geocodificarLocalizacion
-        ? { geocodificar: true, headless: !opciones.mostrarSelenium }
-        : undefined;
-    resultado = await fuente.extraer(texto, opcionesExtractor);
+    const geocodificar = opciones.geocodificarLocalizacion !== false;
+    const opcionesExtractor = {
+      headless: !opciones.mostrarSelenium,
+      geocodificar,
+      ...(opciones.geocodificador ? { geocodificador: opciones.geocodificador } : {}),
+      ...(fuente.id === 'CAT' && opciones.clasificarAmbitos ? { clasificarAmbitos: opciones.clasificarAmbitos } : {}),
+      ...(fuente.id === 'CAT' && opciones.clasificarAmbito !== undefined ? { clasificarAmbito: opciones.clasificarAmbito } : {}),
+    };
+    resultado = await fuente.extraer(entradaExtractor, opcionesExtractor);
   }
   catch (e) { return { ...base, estado: 'error_datos', mensaje: `El archivo no se pudo interpretar: ${e.message}` }; }
 
@@ -90,7 +150,17 @@ async function cargarUna(almacen, peticion, dirDatos, yaCargadas, opciones = {})
       writeFile(archivos.datos, entrega.datosTxt, 'utf8'),
       writeFile(archivos.informe, entrega.informeTxt, 'utf8'),
     ]);
-    return { ...base, estado: 'cargada', mensaje: `${validas.length} entidades cargadas. Los TXT se han guardado en output.`, resumen: informe.resumen, subida, informe, archivos };
+    return {
+      ...base,
+      estado: 'cargada',
+      mensaje: `${validas.length} entidades cargadas. Los TXT se han guardado en output.`,
+      resumen: informe.resumen,
+      subida,
+      informe,
+      entrega,
+      entidades: validas,
+      archivos,
+    };
   } catch (e) {
     if (e instanceof ErrorAlmacen && e.codigo === 'FUENTE_YA_CARGADA') {
       yaCargadas.add(fuente.id);
