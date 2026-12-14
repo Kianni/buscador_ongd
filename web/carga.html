@@ -14,7 +14,7 @@
       <div class="enlaces-nav">
         <a href="/carga" class="activo" aria-current="page">Carga de datos</a>
         <a href="/busqueda">Búsqueda y mapa</a>
-        <a href="/docs" target="_blank" rel="noopener">OpenAPI Carga</a>
+        <a href="http://127.0.0.1:3000/docs" id="enlace-openapi-carga" target="_blank" rel="noopener">OpenAPI Carga</a>
       </div>
     </nav>
   </header>
@@ -25,7 +25,7 @@
 
     <form id="formulario" novalidate>
       <fieldset class="fuentes">
-        <legend>Seleccione fuente y archivo:</legend>
+        <legend>Seleccione fuente:</legend>
         <div class="lista">
           <label class="opcion"><input type="checkbox" id="todas"> Seleccionar todas</label>
           <div id="lista-fuentes"></div>
@@ -54,6 +54,7 @@
       <div id="resultados" class="resultados" aria-live="polite"></div>
     </section>
   </main>
+  <script src="/config.js"></script>
   <script type="module" src="/web/carga.js"></script>
 </body>
 </html>

@@ -157,16 +157,19 @@ export function parsearFiltrosBusqueda(entrada) {
     filtrosAplicados.nombre = nombre;
   }
 
+  const tipo = obtenerParametro(params, 'tipo');
   const ambito = obtenerParametro(params, 'ambito');
-  if (ambito !== null) {
-    if (!CONJUNTO_AMBITOS.has(ambito)) {
+  const valorTipo = tipo ?? ambito;
+  if (valorTipo !== null) {
+    const nombreParam = tipo !== null ? 'tipo' : 'ambito';
+    if (!CONJUNTO_AMBITOS.has(valorTipo)) {
       throw new ErrorParametro(
-        `El parámetro "ambito" tiene un valor no válido: "${ambito}".`,
-        { parametro: 'ambito', valor: ambito, permitidos: [...AMBITOS] },
+        `El parámetro "${nombreParam}" tiene un valor no válido: "${valorTipo}".`,
+        { parametro: nombreParam, valor: valorTipo, permitidos: [...AMBITOS] },
       );
     }
-    filtros.ambito = ambito;
-    filtrosAplicados.ambito = ambito;
+    filtros.ambito = valorTipo;
+    filtrosAplicados[nombreParam] = valorTipo;
   }
 
   const provincia = obtenerParametro(params, 'provincia');

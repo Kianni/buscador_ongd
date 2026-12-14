@@ -3,7 +3,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cargarConfig, RAIZ } from './config.mjs';
+import { cargarConfig } from './config.mjs';
 import { ErrorRepositorio, RepositorioArchivo, RepositorioMemoria, RepositorioSupabase } from './repositorio.mjs';
 import {
   ejecutarBusqueda,
@@ -14,12 +14,6 @@ import {
 
 const DIR_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
 const RUTA_OPENAPI = path.join(DIR_ACTUAL, 'openapi.json');
-const DIR_WEB = path.join(RAIZ, 'web');
-const TIPOS_ESTATICOS = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-};
 
 const CABECERAS_CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -116,40 +110,6 @@ export function crearServidor(config = cargarConfig(), repositorio = crearReposi
       }
 
       if (!RUTAS_GET.has(ruta)) {
-        if (ruta === '/' || ruta === '/busqueda' || ruta.startsWith('/web/')) {
-          if (metodo !== 'GET' && metodo !== 'HEAD') {
-            throw new ErrorHttp(
-              405,
-              'METODO_NO_PERMITIDO',
-              `El método ${metodo} no está permitido en ${ruta}.`,
-              { Allow: 'GET, HEAD, OPTIONS' },
-            );
-          }
-          if (ruta === '/') {
-            res.writeHead(302, { Location: '/busqueda', ...CABECERAS_CORS });
-            return res.end();
-          }
-          const archivo = ruta === '/busqueda' ? 'busqueda.html' : decodeURIComponent(ruta.slice(5));
-          const destino = archivo && path.resolve(DIR_WEB, archivo);
-          if (!destino || path.relative(DIR_WEB, destino).startsWith('..') || archivo.includes('\0')) {
-            return enviarJson(res, 404, { error: 'NO_ENCONTRADO', mensaje: `Ruta no encontrada: ${ruta}` });
-          }
-          try {
-            const cuerpo = await fs.readFile(destino);
-            res.writeHead(200, {
-              'Content-Type': TIPOS_ESTATICOS[path.extname(destino)] ?? 'application/octet-stream',
-              'Cache-Control': 'no-store',
-              'X-Content-Type-Options': 'nosniff',
-              ...CABECERAS_CORS,
-            });
-            return res.end(metodo === 'HEAD' ? undefined : cuerpo);
-          } catch (err) {
-            if (err.code === 'ENOENT' || err.code === 'EISDIR') {
-              return enviarJson(res, 404, { error: 'NO_ENCONTRADO', mensaje: `Ruta no encontrada: ${ruta}` });
-            }
-            throw err;
-          }
-        }
         return enviarJson(res, 404, {
           error: 'NO_ENCONTRADO',
           mensaje: `Ruta no encontrada: ${ruta}`,
@@ -237,7 +197,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     process.exitCode = 1;
   });
   servidor.listen(config.puerto, '127.0.0.1', () => {
-    console.log(`API de Búsqueda de ONGD: http://127.0.0.1:${config.puerto}/busqueda`);
+    console.log(`API de Búsqueda de ONGD: http://127.0.0.1:${config.puerto}`);
     console.log(`Documentación OpenAPI: http://127.0.0.1:${config.puerto}/docs`);
     console.log(
       repositorio.tipo === 'supabase'

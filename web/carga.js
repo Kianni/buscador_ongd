@@ -6,8 +6,7 @@ const el = (etiqueta, props = {}, ...hijos) => {
   return nodo;
 };
 
-const MAX_BYTES = 10 * 1024 * 1024;
-const estado = { fuentes: [], almacen: null, ocupado: false, archivos: new Map() };
+const estado = { fuentes: [], almacen: null, ocupado: false };
 const TIPOS = { formato: 'Formato', faltante: 'Faltante', rango: 'Fuera de rango', duplicado: 'Duplicado', semantico: 'Semántico' };
 const ETIQUETAS = {
   cargada: 'Cargada',
@@ -19,8 +18,23 @@ const ETIQUETAS = {
   desconocida: 'Desconocida',
 };
 
+function resolverBaseApiCarga() {
+  const params = new URLSearchParams(window.location.search);
+  const explicita = params.get('api');
+  if (explicita) return explicita.replace(/\/+$/, '');
+  const configurada = window.__ONGD_CONFIG__?.apiCargaUrl;
+  if (configurada) return String(configurada).replace(/\/+$/, '');
+  if (window.location.port === '3000') return '';
+  const host = window.location.hostname || '127.0.0.1';
+  return `${window.location.protocol === 'https:' ? 'https' : 'http'}://${host}:3000`;
+}
+
+const API_CARGA = resolverBaseApiCarga();
+const enlaceOpenApi = $('enlace-openapi-carga');
+if (enlaceOpenApi) enlaceOpenApi.href = `${API_CARGA || window.location.origin}/docs`;
+
 async function api(metodo, ruta, cuerpo, cabeceras = {}) {
-  const r = await fetch(ruta, {
+  const r = await fetch(`${API_CARGA}${ruta}`, {
     method: metodo,
     headers: { ...(cuerpo ? { 'Content-Type': 'application/json' } : {}), ...cabeceras },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
@@ -49,48 +63,6 @@ function pintarAlmacen() {
     (t ? `${t.entidades} entidades, ${t.localidades} localidades, ${t.provincias} provincias` : 'sin datos');
 }
 
-function filaArchivo(f) {
-  const nombre = el('span', { className: 'nombre-archivo' });
-  const accept = f.formato === 'XML' ? '.xml' : f.formato === 'CSV' ? '.csv' : '.json';
-  const entrada = el('input', { type: 'file', hidden: true, accept });
-  const botonQuitar = el('button', { type: 'button', className: 'quitar-archivo', textContent: 'Usar por defecto', hidden: true });
-
-  const pintar = () => {
-    const archivo = estado.archivos.get(f.id);
-    if (archivo) {
-      nombre.textContent = archivo.name;
-      botonQuitar.hidden = false;
-    } else {
-      nombre.textContent = f.hayArchivoPorDefecto ? `por defecto (${f.archivoPorDefecto})` : 'sin archivo';
-      botonQuitar.hidden = true;
-    }
-  };
-
-  entrada.addEventListener('change', () => {
-    const archivo = entrada.files[0];
-    if (archivo) {
-      estado.archivos.set(f.id, archivo);
-      const casilla = document.querySelector(`input[name="fuente"][value="${f.id}"]`);
-      if (casilla && !casilla.disabled) casilla.checked = true;
-    }
-    pintar();
-    actualizarBotones();
-  });
-
-  botonQuitar.addEventListener('click', () => {
-    estado.archivos.delete(f.id);
-    entrada.value = '';
-    pintar();
-    actualizarBotones();
-  });
-
-  pintar();
-  return el('div', { className: 'archivo' },
-    el('label', { className: 'elegir' }, 'Elegir archivo…', entrada),
-    nombre,
-    botonQuitar);
-}
-
 function pintarFuentes() {
   const ya = cargadas();
   const contenedor = $('lista-fuentes');
@@ -109,8 +81,7 @@ function pintarFuentes() {
     if (ya.has(f.id)) notas.push(el('span', { className: 'etiqueta-estado cargada', textContent: 'cargada' }));
     if (!f.disponible) notas.push(el('span', { className: 'etiqueta-estado', textContent: 'no disponible', title: f.motivo ?? '' }));
     contenedor.append(el('div', { className: 'fila-fuente' },
-      el('label', { className: `opcion${usable ? '' : ' desactivada'}` }, casilla, f.nombre, ...notas),
-      usable ? filaArchivo(f) : null));
+      el('label', { className: `opcion${usable ? '' : ' desactivada'}` }, casilla, f.nombre, ...notas)));
   }
   actualizarBotones();
 }
@@ -233,7 +204,7 @@ function resumenInteractivo(pc, informe) {
 }
 
 function descargarArchivo(nombre, contenido, tipo = 'text/plain;charset=utf-8') {
-  const url = URL.createObjectURL(new Blob([contenido], { type }));
+  const url = URL.createObjectURL(new Blob([contenido], { type: tipo }));
   const a = el('a', { href: url, download: nombre });
   document.body.append(a);
   a.click();
@@ -308,16 +279,10 @@ async function cargar(evento) {
   actualizarBotones();
   mostrarMensaje('Cargando a través de los wrappers y el extractor…');
   try {
-    const fuentes = [];
-    for (const id of ids) {
-      const archivo = estado.archivos.get(id);
-      if (archivo && archivo.size > MAX_BYTES) throw new Error(`"${archivo.name}" supera los 10 MB.`);
-      fuentes.push({ fuente: id, ...(archivo ? { contenido: await archivo.text() } : {}) });
-    }
+    const fuentes = ids.map(fuente => ({ fuente }));
     const mostrarSelenium = $('selenium-visible').checked;
     const { resultados, estado: nuevo } = await api('POST', '/api/carga', { fuentes, mostrarSelenium });
     estado.almacen = nuevo;
-    estado.archivos.clear();
     mostrar(...resultados.map(tarjeta));
 
     if ($('descargar-auto').checked) {
@@ -336,7 +301,6 @@ async function cargar(evento) {
 }
 
 function cancelar() {
-  estado.archivos.clear();
   $('confirmar').hidden = true;
   mostrar(el('p', { className: 'vacio', textContent: 'Operación cancelada.' }));
   pintarFuentes();

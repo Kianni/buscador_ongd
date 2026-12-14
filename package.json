@@ -11,6 +11,7 @@
     "test:entrega2": "node --test tests/wrapper-canarias.test.mjs tests/wrapper-catalunya.test.mjs tests/wrapper-valenciana.test.mjs tests/api-carga-openapi.test.mjs tests/api-busqueda.test.mjs tests/entrega2-e2e.test.mjs",
     "test:browser": "node tests/browser-smoke.mjs",
     "api": "node api/server.mjs",
+    "frontend": "node web/server.mjs",
     "api:carga": "node api/server.mjs",
     "api:busqueda": "node api-busqueda/server.mjs",
     "wrapper:can": "node wrappers/canarias/server.mjs",

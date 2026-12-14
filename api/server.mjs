@@ -1,9 +1,9 @@
-// Servidor de la API de carga y del formulario. Sin dependencias: node api/server.mjs
+// Servidor HTTP independiente de la API de Carga. Sin dependencias: node api/server.mjs
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cargarConfig, RAIZ } from './config.mjs';
+import { cargarConfig } from './config.mjs';
 import { AlmacenMemoria, ErrorAlmacen } from './almacen-memoria.mjs';
 import { AlmacenSupabase } from './almacen-supabase.mjs';
 import { AlmacenArchivo } from '../lib/almacen-archivo.mjs';
@@ -12,8 +12,6 @@ import { describirFuentes } from './fuentes.mjs';
 
 const DIR_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
 const RUTA_OPENAPI = path.join(DIR_ACTUAL, 'openapi.json');
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
-const DIR_WEB = path.join(RAIZ, 'web');
 
 const CABECERAS_CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -142,27 +140,10 @@ export function crearServidor(config, almacen = crearAlmacen(config)) {
         return enviar(res, 200, { borrado: await almacen.borrar(), estado: await almacen.estado() });
       }
 
-      if (ruta.startsWith('/api/')) return enviar(res, 404, { error: 'NO_ENCONTRADO', mensaje: 'Endpoint desconocido.' });
-
-      // Estáticos: solo la carpeta web/.
-      if (metodo !== 'GET' && metodo !== 'HEAD') { res.writeHead(405, CABECERAS_BASE); return res.end(); }
-      if (ruta === '/') { res.writeHead(302, { Location: '/carga', ...CABECERAS_CORS }); return res.end(); }
-      const archivo = ruta === '/carga'
-        ? 'carga.html'
-        : ruta === '/busqueda'
-          ? 'busqueda.html'
-          : ruta.startsWith('/web/')
-            ? decodeURIComponent(ruta.slice(5))
-            : null;
-      const destino = archivo && path.resolve(DIR_WEB, archivo);
-      if (!destino || path.relative(DIR_WEB, destino).startsWith('..') || archivo.includes('\0')) { res.writeHead(404, CABECERAS_BASE); return res.end('No encontrado'); }
-      const cuerpo = await fs.readFile(destino);
-      res.writeHead(200, { 'Content-Type': TIPOS[path.extname(destino)] ?? 'application/octet-stream', ...CABECERAS_BASE });
-      res.end(metodo === 'HEAD' ? undefined : cuerpo);
+      return enviar(res, 404, { error: 'NO_ENCONTRADO', mensaje: 'Endpoint desconocido.' });
     } catch (e) {
       if (e instanceof ErrorPeticion) return enviar(res, 400, { error: 'PETICION_NO_VALIDA', mensaje: e.message });
       if (e instanceof ErrorAlmacen) return enviar(res, ESTADO_HTTP[e.codigo] ?? 500, { error: e.codigo, mensaje: e.message });
-      if (e.code === 'ENOENT' || e.code === 'EISDIR') { res.writeHead(404, CABECERAS_BASE); return res.end('No encontrado'); }
       console.error(e);
       enviar(res, 500, { error: 'ERROR_INTERNO', mensaje: 'Error interno del servidor.' });
     }
@@ -175,9 +156,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const servidor = crearServidor(config, almacen);
   servidor.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `El puerto ${config.puerto} está ocupado. Use otro: PORT=3001 npm run api` : e.message); process.exitCode = 1; });
   servidor.listen(config.puerto, '127.0.0.1', () => {
-    console.log(`Carga de ONGD: http://localhost:${config.puerto}/carga`);
-    console.log(`Búsqueda y mapa: http://localhost:${config.puerto}/busqueda`);
-    console.log(`Documentación OpenAPI: http://localhost:${config.puerto}/docs`);
+    console.log(`API de Carga de ONGD: http://127.0.0.1:${config.puerto}`);
+    console.log(`Documentación OpenAPI: http://127.0.0.1:${config.puerto}/docs`);
     console.log(`Wrappers HTTP: ${config.usarWrappers ? `activos (CAN=${config.wrapperUrls.CAN}, CAT=${config.wrapperUrls.CAT}, CV=${config.wrapperUrls.CV})` : 'desactivados (extracción directa)'}`);
     console.log(
       almacen.tipo === 'supabase'

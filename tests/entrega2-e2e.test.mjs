@@ -12,6 +12,7 @@ import { crearServidor as crearWrapperCAT } from '../wrappers/catalunya/server.m
 import { crearServidor as crearWrapperCV } from '../wrappers/valenciana/server.mjs';
 import { crearServidor as crearApiCarga } from '../api/server.mjs';
 import { crearServidor as crearApiBusqueda } from '../api-busqueda/server.mjs';
+import { crearServidorFrontend } from '../web/server.mjs';
 import { AlmacenArchivo } from '../lib/almacen-archivo.mjs';
 import { RepositorioArchivo } from '../api-busqueda/repositorio.mjs';
 
@@ -126,6 +127,13 @@ test('E2E Entrega 2: las 5 APIs independientes, OpenAPI, Carga -> Wrappers -> Al
 
   const sBusqueda = crearApiBusqueda({ puerto: 0 }, repositorio);
   const [urlCarga, urlBusqueda] = await Promise.all([escuchar(sCarga), escuchar(sBusqueda)]);
+  const sFrontend = crearServidorFrontend({
+    puerto: 0,
+    host: '127.0.0.1',
+    apiCargaUrl: urlCarga,
+    apiBusquedaUrl: urlBusqueda,
+  });
+  const urlFrontend = await escuchar(sFrontend);
 
   try {
     // 1. Verificar /health, /openapi.json y /docs en las 5 APIs
@@ -220,18 +228,28 @@ test('E2E Entrega 2: las 5 APIs independientes, OpenAPI, Carga -> Wrappers -> Al
     const resMapaFiltro = await fetch(`${urlBusqueda}/api/mapa?ambito=DISCAPACIDAD`);
     assert.equal(resMapaFiltro.status, 400);
 
-    // 5. Verificar Frontends servidos (Carga y Búsqueda + OpenLayers)
+    // 5. Verificar Frontend independiente (Carga y Búsqueda + config.js) y que las APIs ya no sirven HTML/estáticos
     for (const [ruta, regex] of [
-      [`${urlCarga}/carga`, /Carga del almacén de datos/],
-      [`${urlCarga}/web/carga.js`, /descargarArchivo/],
-      [`${urlCarga}/busqueda`, /ol\.js/],
-      [`${urlBusqueda}/busqueda`, /OpenLayers/],
-      [`${urlBusqueda}/web/busqueda.js`, /\/api\/mapa/],
+      [`${urlFrontend}/carga`, /Carga del almacén de datos/],
+      [`${urlFrontend}/web/carga.js`, /resolverBaseApiCarga/],
+      [`${urlFrontend}/busqueda`, /OpenLayers/],
+      [`${urlFrontend}/web/busqueda.js`, /\/api\/mapa/],
+      [`${urlFrontend}/config.js`, new RegExp(urlCarga.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))],
     ]) {
       const r = await fetch(ruta);
       assert.equal(r.status, 200, `Frontend ${ruta}`);
       const txt = await r.text();
       assert.match(txt, regex);
+    }
+    for (const rutaDesacoplada of [
+      `${urlCarga}/carga`,
+      `${urlCarga}/busqueda`,
+      `${urlCarga}/web/carga.js`,
+      `${urlBusqueda}/busqueda`,
+      `${urlBusqueda}/web/busqueda.js`,
+    ]) {
+      const r = await fetch(rutaDesacoplada);
+      assert.equal(r.status, 404, `La API no debe servir estáticos en ${rutaDesacoplada}`);
     }
 
     // 6. Borrado de DB desde API de Carga reflejado inmediatamente en API de Búsqueda y Mapa
@@ -248,16 +266,16 @@ test('E2E Entrega 2: las 5 APIs independientes, OpenAPI, Carga -> Wrappers -> Al
     assert.equal(busqPost.total, 0);
     assert.equal(mapaPost.total, 0);
   } finally {
-    await Promise.all([cerrar(sCarga), cerrar(sBusqueda), cerrar(sCan), cerrar(sCat), cerrar(sCv)]);
+    await Promise.all([cerrar(sFrontend), cerrar(sCarga), cerrar(sBusqueda), cerrar(sCan), cerrar(sCat), cerrar(sCv)]);
     await fs.rm(dirTmp, { recursive: true, force: true });
   }
 });
 
-test('Lanzador tools/start-all.mjs levanta las 5 APIs en 5 procesos independientes y cierra limpiamente', async () => {
+test('Lanzador tools/start-all.mjs levanta las 5 APIs y el Frontend en 6 procesos independientes y cierra limpiamente', async () => {
   const dirTmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ongd-start-all-'));
   const rutaDb = path.join(dirTmp, 'almacen-local.json');
-  const [pCarga, pBusq, pCan, pCat, pCv] = await Promise.all([
-    puertoLibre(), puertoLibre(), puertoLibre(), puertoLibre(), puertoLibre(),
+  const [pCarga, pBusq, pCan, pCat, pCv, pFront] = await Promise.all([
+    puertoLibre(), puertoLibre(), puertoLibre(), puertoLibre(), puertoLibre(), puertoLibre(),
   ]);
 
   const hijo = spawn(process.execPath, [path.join(RAIZ, 'tools/start-all.mjs')], {
@@ -271,6 +289,7 @@ test('Lanzador tools/start-all.mjs levanta las 5 APIs en 5 procesos independient
       WRAPPER_CAN_PORT: String(pCan),
       WRAPPER_CAT_PORT: String(pCat),
       WRAPPER_CV_PORT: String(pCv),
+      FRONTEND_PORT: String(pFront),
       LOCAL_DB_FILE: rutaDb,
       OUTPUT_DIR: path.join(dirTmp, 'salida'),
       GEOCODIFICAR_LOCALIZACION: '0',
@@ -284,14 +303,14 @@ test('Lanzador tools/start-all.mjs levanta las 5 APIs en 5 procesos independient
   hijo.stderr.on('data', c => { stderr += c.toString(); });
 
   try {
-    // Esperar a que las 5 APIs respondan /health
-    const puertos = [pCarga, pBusq, pCan, pCat, pCv];
+    // Esperar a que las 5 APIs y el Frontend respondan /health y start-all imprima el resumen
+    const puertos = [pCarga, pBusq, pCan, pCat, pCv, pFront];
     const inicio = Date.now();
     while (Date.now() - inicio < 8000) {
       const resultados = await Promise.all(puertos.map(async p => {
         try { return (await fetch(`http://127.0.0.1:${p}/health`)).ok; } catch { return false; }
       }));
-      if (resultados.every(Boolean)) break;
+      if (resultados.every(Boolean) && /5 APIs \+ Frontend independiente en ejecución/.test(stdout)) break;
       await new Promise(r => setTimeout(r, 150));
     }
 
@@ -301,6 +320,7 @@ test('Lanzador tools/start-all.mjs levanta las 5 APIs en 5 procesos independient
       [pCan, 'wrapper-canarias'],
       [pCat, 'wrapper-catalunya'],
       [pCv, 'wrapper-valenciana'],
+      [pFront, 'frontend'],
     ]) {
       const r = await fetch(`http://127.0.0.1:${p}/health`);
       assert.equal(r.status, 200, `Puerto ${p} (${servicio}) stderr=${stderr}`);
@@ -328,5 +348,5 @@ test('Lanzador tools/start-all.mjs levanta las 5 APIs en 5 procesos independient
     await new Promise(resolve => hijo.once('exit', resolve));
     await fs.rm(dirTmp, { recursive: true, force: true });
   }
-  assert.match(stdout, /5 APIs de la 2ª entrega en ejecución/);
+  assert.match(stdout, /5 APIs \+ Frontend independiente en ejecución/);
 });

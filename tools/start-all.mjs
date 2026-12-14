@@ -3,7 +3,8 @@
 //   2. Wrapper Catalunya (CAT)            -> http://127.0.0.1:3003
 //   3. Wrapper Comunitat Valenciana (CV)  -> http://127.0.0.1:3004
 //   4. API de Búsqueda                    -> http://127.0.0.1:3001
-//   5. API de Carga (+ Frontends)         -> http://127.0.0.1:3000
+//   5. API de Carga                       -> http://127.0.0.1:3000
+//   6. Frontend (Carga + Búsqueda)        -> http://127.0.0.1:8080
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +30,7 @@ const puertoBusqueda = Number(envValor('API_BUSQUEDA_PORT') || envValor('BUSQUED
 const puertoCan = Number(envValor('WRAPPER_CAN_PORT') || 3002);
 const puertoCat = Number(envValor('WRAPPER_CAT_PORT') || 3003);
 const puertoCv = Number(envValor('WRAPPER_CV_PORT') || 3004);
+const puertoFrontend = Number(envValor('FRONTEND_PORT') || envValor('WEB_PORT') || 8080);
 
 const usaSupabase = Boolean(envValor('SUPABASE_URL') && envValor('SUPABASE_SERVICE_ROLE_KEY'));
 const localDbFile = usaSupabase
@@ -49,6 +51,16 @@ const SERVICIOS = [
   { nombre: 'wrapper-cv', script: 'wrappers/valenciana/server.mjs', puerto: puertoCv, env: { WRAPPER_CV_PORT: String(puertoCv) } },
   { nombre: 'api-busqueda', script: 'api-busqueda/server.mjs', puerto: puertoBusqueda, env: { API_BUSQUEDA_PORT: String(puertoBusqueda) } },
   { nombre: 'api-carga', script: 'api/server.mjs', puerto: puertoCarga, env: { PORT: String(puertoCarga) } },
+  {
+    nombre: 'frontend',
+    script: 'web/server.mjs',
+    puerto: puertoFrontend,
+    env: {
+      FRONTEND_PORT: String(puertoFrontend),
+      API_CARGA_URL: `http://127.0.0.1:${puertoCarga}`,
+      API_BUSQUEDA_URL: `http://127.0.0.1:${puertoBusqueda}`,
+    },
+  },
 ];
 
 const hijos = [];
@@ -97,9 +109,9 @@ async function esperarHealth(servicio, intentos = 40) {
 
 try {
   await Promise.all(SERVICIOS.map(s => esperarHealth(s)));
-  console.log('\n=== 5 APIs de la 2ª entrega en ejecución ===');
-  console.log(`Frontend Carga:      http://127.0.0.1:${puertoCarga}/carga`);
-  console.log(`Frontend Búsqueda:   http://127.0.0.1:${puertoCarga}/busqueda  (o http://127.0.0.1:${puertoBusqueda}/busqueda)`);
+  console.log('\n=== 5 APIs + Frontend independiente en ejecución ===');
+  console.log(`Frontend Carga:      http://127.0.0.1:${puertoFrontend}/carga`);
+  console.log(`Frontend Búsqueda:   http://127.0.0.1:${puertoFrontend}/busqueda`);
   console.log(`OpenAPI Carga:       http://127.0.0.1:${puertoCarga}/docs`);
   console.log(`OpenAPI Búsqueda:    http://127.0.0.1:${puertoBusqueda}/docs`);
   console.log(`OpenAPI Wrapper CAN: http://127.0.0.1:${puertoCan}/docs`);

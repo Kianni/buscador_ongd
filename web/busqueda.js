@@ -29,6 +29,8 @@ function resolverBaseApiBusqueda() {
   const params = new URLSearchParams(window.location.search);
   const explicita = params.get('api');
   if (explicita) return explicita.replace(/\/+$/, '');
+  const configurada = window.__ONGD_CONFIG__?.apiBusquedaUrl;
+  if (configurada) return String(configurada).replace(/\/+$/, '');
   if (window.location.port === '3001') return '';
   const host = window.location.hostname || '127.0.0.1';
   return `${window.location.protocol === 'https:' ? 'https' : 'http'}://${host}:3001`;
@@ -36,10 +38,6 @@ function resolverBaseApiBusqueda() {
 
 const API_BUSQUEDA = resolverBaseApiBusqueda();
 $('enlace-openapi').href = `${API_BUSQUEDA || window.location.origin}/docs`;
-if (window.location.port === '3001') {
-  const host = window.location.hostname || '127.0.0.1';
-  $('enlace-carga').href = `http://${host}:3000/carga`;
-}
 
 async function consultarApi(ruta) {
   const res = await fetch(`${API_BUSQUEDA}${ruta}`);
@@ -73,10 +71,10 @@ function enlaceSeguro(url) {
 async function cargarCatalogoFiltros() {
   const datos = await consultarApi('/api/busqueda/filtros');
 
-  const selectAmbito = $('f-ambito');
-  selectAmbito.replaceChildren(el('option', { value: '', textContent: 'Todos los ámbitos' }));
+  const selectTipo = $('f-tipo');
+  selectTipo.replaceChildren(el('option', { value: '', textContent: 'Todos los tipos' }));
   for (const a of datos.ambitos ?? []) {
-    selectAmbito.append(el('option', { value: a, textContent: etiquetaAmbito(a) }));
+    selectTipo.append(el('option', { value: a, textContent: etiquetaAmbito(a) }));
   }
 
   const selectProvincia = $('f-provincia');
@@ -139,13 +137,10 @@ async function ejecutarBusqueda(evento) {
   try {
     const params = new URLSearchParams();
     const campos = [
-      ['q', $('f-q').value.trim()],
-      ['nombre', $('f-nombre').value.trim()],
-      ['ambito', $('f-ambito').value.trim()],
+      ['tipo', $('f-tipo').value.trim()],
       ['provincia', $('f-provincia').value.trim()],
       ['localidad', $('f-localidad').value.trim()],
       ['codigo_postal', $('f-cp').value.trim()],
-      ['fuente', $('f-fuente').value.trim()],
     ];
     for (const [k, v] of campos) if (v) params.set(k, v);
 
@@ -190,7 +185,7 @@ function mostrarPopup(coordenada, listaPuntos) {
   for (const p of listaPuntos) {
     contenedor.append(el('div', { className: 'popup-item' },
       el('p', { className: 'popup-titulo', textContent: p.nombre ?? '' }),
-      p.ambito ? el('p', { className: 'popup-dato' }, el('strong', { textContent: 'Ámbito: ' }), etiquetaAmbito(p.ambito)) : null,
+      p.ambito ? el('p', { className: 'popup-dato' }, el('strong', { textContent: 'Tipo: ' }), etiquetaAmbito(p.ambito)) : null,
       p.direccion ? el('p', { className: 'popup-dato' }, el('strong', { textContent: 'Dirección: ' }), p.direccion) : null,
       el('p', { className: 'popup-dato' },
         el('strong', { textContent: 'Ubicación: ' }),

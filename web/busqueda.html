@@ -37,20 +37,10 @@
       </div>
 
       <form id="form-busqueda" class="grid-filtros" novalidate>
-        <label class="campo campo-ancho">
-          <span>Búsqueda libre (nombre, dirección o descripción)</span>
-          <input type="search" id="f-q" name="q" placeholder="Ej. discapacidad, residencia, Barcelona…">
-        </label>
-
         <label class="campo">
-          <span>Nombre</span>
-          <input type="text" id="f-nombre" name="nombre" placeholder="Nombre parcial">
-        </label>
-
-        <label class="campo">
-          <span>Ámbito</span>
-          <select id="f-ambito" name="ambito">
-            <option value="">Todos los ámbitos</option>
+          <span>Tipo</span>
+          <select id="f-tipo" name="tipo">
+            <option value="">Todos los tipos</option>
           </select>
         </label>
 
@@ -72,16 +62,6 @@
           <input type="text" id="f-cp" name="codigo_postal" inputmode="numeric" maxlength="5" placeholder="Ej. 08003">
         </label>
 
-        <label class="campo">
-          <span>Fuente</span>
-          <select id="f-fuente" name="fuente">
-            <option value="">Todas las fuentes</option>
-            <option value="CAN">Canarias (CAN)</option>
-            <option value="CAT">Catalunya (CAT)</option>
-            <option value="CV">Comunitat Valenciana (CV)</option>
-          </select>
-        </label>
-
         <div class="acciones-filtros">
           <button type="submit" id="btn-buscar" class="primario">Buscar</button>
           <button type="button" id="btn-limpiar" class="secundario">Limpiar filtros</button>
@@ -95,7 +75,7 @@
           <thead>
             <tr>
               <th>Nombre</th>
-              <th>Ámbito</th>
+              <th>Tipo</th>
               <th>Dirección</th>
               <th>CP</th>
               <th>Localidad</th>
@@ -137,6 +117,7 @@
     </section>
   </main>
 
+  <script src="/config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/ol@v10.11.0/dist/ol.js"></script>
   <script type="module" src="/web/busqueda.js"></script>
 </body>
