@@ -1,0 +1,497 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Wrapper Canarias (CAN) — API REST",
+    "version": "1.0.0",
+    "description": "API REST independiente que valida el formato del JSON crudo de entidades de Canarias y devuelve los registros estructurados preservando intactos todos los valores originales (sin aplicar reglas de negocio, limpieza de marcadores '_U', normalización, deduplicación ni geocodificación)."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3002",
+      "description": "Servidor local por defecto del Wrapper de Canarias"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Comprobar estado del servicio",
+        "description": "Devuelve el estado operativo del Wrapper de Canarias y los metadatos de la fuente.",
+        "operationId": "obtenerHealth",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaHealth"
+                },
+                "example": {
+                  "estado": "ok",
+                  "servicio": "wrapper-canarias",
+                  "fuente": "CAN",
+                  "formato_entrada": "JSON"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Obtener especificación OpenAPI",
+        "description": "Devuelve este documento OpenAPI 3.0.3 en formato JSON.",
+        "operationId": "obtenerOpenApi",
+        "responses": {
+          "200": {
+            "description": "Especificación OpenAPI 3.0.3 en JSON.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wrapper/can": {
+      "post": {
+        "summary": "Validar y envolver el JSON crudo de Canarias",
+        "description": "Recibe el contenido JSON crudo del registro abierto de entidades de Canarias, valida su sintaxis y estructura básica, y devuelve los registros preservando intactos los valores de origen.",
+        "operationId": "convertirCanarias",
+        "requestBody": {
+          "required": true,
+          "description": "Array JSON crudo de registros del catálogo abierto de Canarias.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/components/schemas/RegistroCanarias"
+                }
+              },
+              "example": [
+                {
+                  "nif": "R3500084C",
+                  "denominacion": "Ciudad De San Juan De Dios",
+                  "numero_registro": "ERE1987CA00001",
+                  "direccion_tipo_via": "Ctra",
+                  "direccion_nombre_via": "Carretera Ciudad San Juan De Dios",
+                  "direccion_numero": "1",
+                  "direccion_complemento": "_U",
+                  "direccion_provincia_id": "35",
+                  "direccion_provincia_nombre": "Las Palmas",
+                  "direccion_municipio_id": "35001",
+                  "direccion_municipio_nombre": "Palmas de Gran Canaria (Las)",
+                  "direccion_isla_id": "GC",
+                  "direccion_isla_nombre": "Gran Canaria",
+                  "telefono_1": "(34)928339080",
+                  "telefono_2": "_U",
+                  "pagina_web": "www.sjdlaspalmas.es",
+                  "area_id": "03",
+                  "area_nombre": "Discapacidad",
+                  "subarea_id": "_U",
+                  "subarea_nombre": "_U"
+                },
+                {
+                  "nif": "G35048206",
+                  "denominacion": "Asoc Sociocultural Raiz Del Pueblo",
+                  "numero_registro": "ERE2000CA00003",
+                  "direccion_tipo_via": "Calle",
+                  "direccion_nombre_via": "Francisco Fuentes",
+                  "direccion_numero": "11",
+                  "direccion_complemento": " 11",
+                  "direccion_provincia_id": "_U",
+                  "direccion_provincia_nombre": "_U",
+                  "direccion_municipio_id": "35120",
+                  "direccion_municipio_nombre": "Oliva La",
+                  "direccion_isla_id": "FU",
+                  "direccion_isla_nombre": "Fuerteventura",
+                  "telefono_1": "(34)928868015",
+                  "telefono_2": "_U",
+                  "pagina_web": "www. raizdelpueblo.org",
+                  "area_id": "08",
+                  "area_nombre": "Varios",
+                  "subarea_id": "_U",
+                  "subarea_nombre": "_U"
+                }
+              ]
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "[{\"nif\":\"R3500084C\",\"denominacion\":\"Ciudad De San Juan De Dios\",\"numero_registro\":\"ERE1987CA00001\",\"direccion_complemento\":\"_U\",\"direccion_provincia_id\":\"35\",\"direccion_municipio_id\":\"35001\",\"area_id\":\"03\"}]"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "JSON validado y estructurado con todos los campos crudos preservados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaWrapperCAN"
+                },
+                "example": {
+                  "fuente": "CAN",
+                  "formato_entrada": "JSON",
+                  "total": 1,
+                  "registros": [
+                    {
+                      "nif": "R3500084C",
+                      "denominacion": "Ciudad De San Juan De Dios",
+                      "numero_registro": "ERE1987CA00001",
+                      "direccion_tipo_via": "Ctra",
+                      "direccion_nombre_via": "Carretera Ciudad San Juan De Dios",
+                      "direccion_numero": "1",
+                      "direccion_complemento": "_U",
+                      "direccion_provincia_id": "35",
+                      "direccion_provincia_nombre": "Las Palmas",
+                      "direccion_municipio_id": "35001",
+                      "direccion_municipio_nombre": "Palmas de Gran Canaria (Las)",
+                      "direccion_isla_id": "GC",
+                      "direccion_isla_nombre": "Gran Canaria",
+                      "telefono_1": "(34)928339080",
+                      "telefono_2": "_U",
+                      "pagina_web": "www.sjdlaspalmas.es",
+                      "area_id": "03",
+                      "area_nombre": "Discapacidad",
+                      "subarea_id": "_U",
+                      "subarea_nombre": "_U"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de formato o estructura en el contenido JSON de entrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "examples": {
+                  "contenidoVacio": {
+                    "summary": "Cuerpo vacío",
+                    "value": {
+                      "error": "CONTENIDO_VACIO",
+                      "mensaje": "El contenido JSON de Canarias está vacío."
+                    }
+                  },
+                  "formatoInvalido": {
+                    "summary": "JSON malformado",
+                    "value": {
+                      "error": "FORMATO_INVALIDO",
+                      "mensaje": "El contenido no es un JSON sintácticamente válido."
+                    }
+                  },
+                  "estructuraInvalida": {
+                    "summary": "Estructura no conforme al esquema de Canarias",
+                    "value": {
+                      "error": "ESTRUCTURA_INVALIDA",
+                      "mensaje": "El registro en el índice 0 no contiene ningún campo del esquema de Canarias.",
+                      "detalles": {
+                        "indice": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido en este endpoint.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método GET no está permitido en /api/wrapper/can."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El cuerpo de la petición excede el tamaño máximo permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "PAYLOAD_DEMASIADO_GRANDE",
+                  "mensaje": "El cuerpo de la petición supera el límite máximo permitido de 10485760 bytes."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Tipo de contenido no soportado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "CONTENT_TYPE_NO_VALIDO",
+                  "mensaje": "Content-Type no soportado. Debe ser application/json o text/plain."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno inesperado del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RegistroCanarias": {
+        "type": "object",
+        "description": "Registro crudo del fichero abierto de Canarias con sus valores originales preservados (incluyendo marcadores como '_U').",
+        "additionalProperties": true,
+        "properties": {
+          "nif": {
+            "type": "string",
+            "example": "R3500084C"
+          },
+          "denominacion": {
+            "type": "string",
+            "example": "Ciudad De San Juan De Dios"
+          },
+          "numero_registro": {
+            "type": "string",
+            "example": "ERE1987CA00001"
+          },
+          "direccion_tipo_via": {
+            "type": "string",
+            "example": "Ctra"
+          },
+          "direccion_nombre_via": {
+            "type": "string",
+            "example": "Carretera Ciudad San Juan De Dios"
+          },
+          "direccion_numero": {
+            "type": "string",
+            "example": "1"
+          },
+          "direccion_complemento": {
+            "type": "string",
+            "example": "_U"
+          },
+          "direccion_provincia_id": {
+            "type": "string",
+            "example": "35"
+          },
+          "direccion_provincia_nombre": {
+            "type": "string",
+            "example": "Las Palmas"
+          },
+          "direccion_municipio_id": {
+            "type": "string",
+            "example": "35001"
+          },
+          "direccion_municipio_nombre": {
+            "type": "string",
+            "example": "Palmas de Gran Canaria (Las)"
+          },
+          "direccion_isla_id": {
+            "type": "string",
+            "example": "GC"
+          },
+          "direccion_isla_nombre": {
+            "type": "string",
+            "example": "Gran Canaria"
+          },
+          "telefono_1": {
+            "type": "string",
+            "example": "(34)928339080"
+          },
+          "telefono_2": {
+            "type": "string",
+            "example": "_U"
+          },
+          "pagina_web": {
+            "type": "string",
+            "example": "www.sjdlaspalmas.es"
+          },
+          "area_id": {
+            "type": "string",
+            "example": "03"
+          },
+          "area_nombre": {
+            "type": "string",
+            "example": "Discapacidad"
+          },
+          "subarea_id": {
+            "type": "string",
+            "example": "_U"
+          },
+          "subarea_nombre": {
+            "type": "string",
+            "example": "_U"
+          }
+        }
+      },
+      "RespuestaWrapperCAN": {
+        "type": "object",
+        "required": [
+          "fuente",
+          "formato_entrada",
+          "total",
+          "registros"
+        ],
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "enum": [
+              "CAN"
+            ],
+            "example": "CAN"
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": [
+              "JSON"
+            ],
+            "example": "JSON"
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1,
+            "example": 12
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroCanarias"
+            }
+          }
+        }
+      },
+      "RespuestaHealth": {
+        "type": "object",
+        "required": [
+          "estado",
+          "servicio",
+          "fuente",
+          "formato_entrada"
+        ],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ],
+            "example": "ok"
+          },
+          "servicio": {
+            "type": "string",
+            "enum": [
+              "wrapper-canarias"
+            ],
+            "example": "wrapper-canarias"
+          },
+          "fuente": {
+            "type": "string",
+            "enum": [
+              "CAN"
+            ],
+            "example": "CAN"
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": [
+              "JSON"
+            ],
+            "example": "JSON"
+          }
+        }
+      },
+      "ErrorRespuesta": {
+        "type": "object",
+        "required": [
+          "error",
+          "mensaje"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Código estable de error.",
+            "example": "ESTRUCTURA_INVALIDA"
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Descripción legible del error.",
+            "example": "El JSON de Canarias debe tener un array como raíz."
+          },
+          "detalles": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "Información adicional opcional sobre el error (por ejemplo, el índice de fila afectado)."
+          }
+        }
+      }
+    }
+  }
+}

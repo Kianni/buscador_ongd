@@ -1,0 +1,230 @@
+Resumen:
+
+{
+  "leidos": 12,
+  "cargados": 8,
+  "rechazados": 2,
+  "duplicados": 2,
+  "con_reparaciones": 11,
+  "con_avisos": 1,
+  "codigos_postales_obtenidos": 8,
+  "codigos_postales_no_obtenidos": 0,
+  "coordenadas_obtenidas": 8,
+  "coordenadas_no_obtenidas": 0,
+  "por_categoria": {
+    "formato": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "faltante": {
+      "rechazados": 2,
+      "reparados": 9,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "rango": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 1,
+      "duplicados": 0
+    },
+    "duplicado": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 2
+    },
+    "semantico": {
+      "rechazados": 0,
+      "reparados": 3,
+      "avisos": 0,
+      "duplicados": 0
+    }
+  }
+}
+
+Registros Reparados:
+
+[
+  {
+    "fila": 4,
+    "id": "269",
+    "campo": "provincia",
+    "categoria": "semantico",
+    "antes": null,
+    "despues": "València/Valencia",
+    "motivo": "La provincia del origen no coincide con el prefijo 46 del código de municipio 46244; manda el código."
+  },
+  {
+    "fila": 6,
+    "id": "1008",
+    "campo": "provincia",
+    "categoria": "semantico",
+    "antes": "Castelló/Castellón",
+    "despues": "Alacant/Alicante",
+    "motivo": "La provincia del origen no coincide con el prefijo 03 del código de municipio 03902; manda el código."
+  },
+  {
+    "fila": 10,
+    "id": "1610",
+    "campo": "municipio",
+    "categoria": "semantico",
+    "antes": "Castellón de la Plana",
+    "despues": "Castelló de la Plana",
+    "motivo": "Variante en castellano del nombre oficial del municipio para el código 12040; se normaliza al nombre de referencia."
+  },
+  {
+    "id": "CV:310",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46800",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:707",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46470",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:269",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "46901",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1560",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "40.2144722, -0.1715488",
+    "motivo": "Coordenadas obtenidas mediante Selenium, siguiendo el flujo de geocodificación de Catalunya."
+  },
+  {
+    "id": "CV:1560",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12132",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1008",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "03190",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1160",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12003",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1610",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12003",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  },
+  {
+    "id": "CV:1368",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "12600",
+    "motivo": "Código postal obtenido por geocodificación inversa con Selenium en coordenadas-gps.com."
+  }
+]
+
+Registros Rechazados:
+
+[
+  {
+    "fila": 2,
+    "id": "1585",
+    "campo": "municipio",
+    "categoria": "faltante",
+    "motivo": "El nombre del municipio está vacío."
+  },
+  {
+    "fila": 8,
+    "id": "348",
+    "campo": "nombre",
+    "categoria": "faltante",
+    "motivo": "El nombre del centro está vacío."
+  }
+]
+
+Geolocalización:
+
+[
+  {
+    "id": "CV:310",
+    "consulta": "calle VALERIO CATULO, 1, Xàtiva, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:707",
+    "consulta": "SAN JUAN, 22, Massanassa, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:269",
+    "consulta": "ALCALA GALIANO, 2, Torrent, València/Valencia, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1560",
+    "consulta": "Avenida Sant Isidre Nº 55, Atzeneta del Maestrat, Castelló/Castellón, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1008",
+    "consulta": "C/ CAÑADA DE PRAEZ, S/S, Pilar de la Horadada, Alacant/Alicante, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1160",
+    "consulta": "C/OBISPO SALINAS, 12-BAJO, Castelló de la Plana, Castelló/Castellón, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1610",
+    "consulta": "AVDA TARREGA MONTEBLANCO, 43, Castelló de la Plana, Castelló/Castellón, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  },
+  {
+    "id": "CV:1368",
+    "consulta": "PDA. DE LA COVA, S/N, la Vall d'Uixó, Castelló/Castellón, España",
+    "estado": "ok",
+    "motivo": null,
+    "candidato": null
+  }
+]

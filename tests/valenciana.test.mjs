@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { extraerCV, utm30ToLonLat, parseCsv } from '../scripts/valenciana/extractor.mjs';
+import { extraerCV, utm30ToLonLat, parseCsv } from '../extractors/valenciana/extractor.mjs';
 import { procesarEmails, procesarTelefonos } from '../lib/contacto.mjs';
 
 const prueba = fs.readFileSync(new URL('./fixtures/prueba_cv.csv', import.meta.url), 'utf8');
@@ -10,7 +10,7 @@ const porCodigo = codigo => entidades.find(e => e.cod_entidad === codigo);
 
 test('el formato de salida sigue el diagrama Entidad -> Localidad -> Provincia', () => {
   const e = porCodigo('CV:1491');
-  assert.deepEqual(Object.keys(e), ['cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal', 'longitud', 'latitud', 'altitud', 'descripcion', 'contacto', 'url', 'en_localidad']);
+  assert.deepEqual(Object.keys(e), ['cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal', 'longitud', 'latitud', 'descripcion', 'contacto', 'url', 'en_localidad']);
   assert.deepEqual(e.en_localidad, { codigo: '46250', nombre: 'València', en_provincia: { codigo: '46', nombre: 'València/Valencia' } });
   assert.equal(e.ambito, 'INCLUSION_SOCIAL');
 });
@@ -95,7 +95,7 @@ test('CSV sin columnas obligatorias lanza un error claro', () => {
 });
 
 test('el CSV completo se procesa entero y todo cod_entidad es único', () => {
-  const ruta = new URL('../data/entidades_CV.csv', import.meta.url);
+  const ruta = new URL('../data/input/entidades_CV.csv', import.meta.url);
   if (!fs.existsSync(ruta)) return;
   const r = extraerCV(fs.readFileSync(ruta, 'utf8'));
   assert.equal(r.informe.resumen.leidos, 1697);

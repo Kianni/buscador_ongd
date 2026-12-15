@@ -1,0 +1,538 @@
+Resumen:
+
+{
+  "leidos": 12,
+  "cargados": 8,
+  "rechazados": 2,
+  "duplicados": 2,
+  "con_reparaciones": 8,
+  "con_avisos": 2,
+  "coordenadas_obtenidas": 8,
+  "coordenadas_no_obtenidas": 0,
+  "ambitos_obtenidos": 8,
+  "ambitos_no_obtenidos": 0,
+  "por_categoria": {
+    "formato": {
+      "rechazados": 0,
+      "reparados": 36,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "faltante": {
+      "rechazados": 2,
+      "reparados": 18,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "rango": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 0
+    },
+    "duplicado": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 0,
+      "duplicados": 2
+    },
+    "semantico": {
+      "rechazados": 0,
+      "reparados": 0,
+      "avisos": 2,
+      "duplicados": 0
+    }
+  }
+}
+
+Registros Reparados:
+
+[
+  {
+    "fila": 1,
+    "id": "55",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "AssociacióEntrepobles",
+    "despues": "Associació Entrepobles",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 1,
+    "id": "55",
+    "campo": "codi_postal",
+    "categoria": "formato",
+    "antes": "8018",
+    "despues": "08018",
+    "motivo": "Código postal de 4 dígitos: se añade el cero inicial."
+  },
+  {
+    "fila": 1,
+    "id": "55",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "AvMeridiana30-32,entl2ºB",
+    "despues": "Av Meridiana, 30-32, entl 2ºB",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 1,
+    "id": "55",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "932683366\n690819413",
+    "despues": "932683366, 690819413",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 1,
+    "id": "55",
+    "campo": "web",
+    "categoria": "formato",
+    "antes": "http://wwwentrepoblesorg",
+    "despues": "http://www.entrepobles.org",
+    "motivo": "URL reparada; el resultado es válido."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "AssociacióDonesSolidàriesDonaPas",
+    "despues": "Associació Dones Solidàries Dona Pas",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "codi_postal",
+    "categoria": "formato",
+    "antes": "25 600",
+    "despues": "25600",
+    "motivo": "Espacio interno eliminado."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "CarrerCadí,3,4t2a",
+    "despues": "Carrer Cadí, 3, 4t 2a",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "973450150\n619954283",
+    "despues": "973450150, 619954283",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "correu_electr_nic",
+    "categoria": "formato",
+    "antes": "associaciodonapas@gmailcom",
+    "despues": "associaciodonapas@gmail.com",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 2,
+    "id": "620",
+    "campo": "web",
+    "categoria": "formato",
+    "antes": "http://donapasbalaguerentitatscat",
+    "despues": "http://donapasbalaguerentitats.cat",
+    "motivo": "URL reparada; el resultado es válido."
+  },
+  {
+    "fila": 3,
+    "id": "285",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "HAMMADA,Associaciód'amicsdelpobleSahrauí",
+    "despues": "HAMMADA, Associaciód'amicsdelpoble Sahrauí",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 3,
+    "id": "285",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "SantPlàcid,18-20",
+    "despues": "Sant Plàcid, 18-20",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 3,
+    "id": "285",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "977369060\n655520006",
+    "despues": "977369060, 655520006",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 3,
+    "id": "285",
+    "campo": "correu_electr_nic",
+    "categoria": "formato",
+    "antes": "hammada@cambrilsciutatorg",
+    "despues": "hammada@cambrilsciutat.org",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 4,
+    "id": "246",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "FundacióPrivadaFerreruelaSanFeliu",
+    "despues": "Fundació Privada Ferreruela San Feliu",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 4,
+    "id": "246",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "AvDrFleming,14",
+    "despues": "Av Dr Fleming, 14",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 4,
+    "id": "246",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "973245380\n692174580",
+    "despues": "973245380, 692174580",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 4,
+    "id": "246",
+    "campo": "correu_electr_nic",
+    "categoria": "formato",
+    "antes": "info@fundacioferreruelacom",
+    "despues": "info@fundacioferreruela.com",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 6,
+    "id": "86",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "AssociacióSOLIDARA,SolidaritatCatalanaperalacooperacióielsdretshumans",
+    "despues": "Associació SOLIDARA, Solidaritat Catalanaperalacooperacióielsdretshumans",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 6,
+    "id": "86",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "ViaLaietana48Apral2",
+    "despues": "Via Laietana, 48 Apral 2",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 6,
+    "id": "86",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "934813660\n645710938",
+    "despues": "934813660, 645710938",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 6,
+    "id": "86",
+    "campo": "web",
+    "categoria": "formato",
+    "antes": "http://solidaracat",
+    "despues": "http://solidara.cat",
+    "motivo": "URL reparada; el resultado es válido."
+  },
+  {
+    "fila": 7,
+    "id": "973",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "AssociacióLangutaniBlueBirdsFC",
+    "despues": "Associació Langutani Blue Birds FC",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 7,
+    "id": "973",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "CarrerBesalú,3",
+    "despues": "Carrer Besalú, 3",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 7,
+    "id": "973",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "34972417097\n602079936",
+    "despues": "972417097, 602079936",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 8,
+    "id": "658",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "FundaciónProvocandolaPaz",
+    "despues": "Fundación Provocandola Paz",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 8,
+    "id": "658",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "AvdadelaRàpitanº49",
+    "despues": "Avdadela Ràpita nº, 49",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 8,
+    "id": "658",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "977701956\n639416069",
+    "despues": "977701956, 639416069",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 8,
+    "id": "658",
+    "campo": "correu_electr_nic",
+    "categoria": "formato",
+    "antes": "provocandopaz@gmailcom",
+    "despues": "provocandopaz@gmail.com",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 8,
+    "id": "658",
+    "campo": "web",
+    "categoria": "formato",
+    "antes": "http://wwwprovocandolapazcom",
+    "despues": "http://www.provocandolapaz.com",
+    "motivo": "URL reparada; el resultado es válido."
+  },
+  {
+    "fila": 11,
+    "id": "554",
+    "campo": "nom_de_l_entitat",
+    "categoria": "formato",
+    "antes": "AssociacióElFarServeiSocialProtestant(anteriorElFarServeiSocialEvangèlic)",
+    "despues": "Associació El Far Servei Social Protestant (anterior El Far Servei Social Evangèlic)",
+    "motivo": "Nombre pegado en el origen: espacios restaurados y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 11,
+    "id": "554",
+    "campo": "adre_a",
+    "categoria": "formato",
+    "antes": "CarrerPirineus2-6",
+    "despues": "Carrer Pirineus, 2-6",
+    "motivo": "Dirección pegada en el origen: espacios, coma antes del número y erratas corregidas (lib/correcciones.json)."
+  },
+  {
+    "fila": 11,
+    "id": "554",
+    "campo": "tel_fon",
+    "categoria": "formato",
+    "antes": "933861048\n625957322",
+    "despues": "933861048, 625957322",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 11,
+    "id": "554",
+    "campo": "correu_electr_nic",
+    "categoria": "formato",
+    "antes": "direccio@elfarsocialcat",
+    "despues": "direccio@elfarsocial.cat",
+    "motivo": "Valor no válido reparado; el resultado es válido."
+  },
+  {
+    "fila": 11,
+    "id": "554",
+    "campo": "web",
+    "categoria": "formato",
+    "antes": "http://wwwserviciosocialelfarorg",
+    "despues": "http://www.serviciosocialelfar.org",
+    "motivo": "URL reparada; el resultado es válido."
+  },
+  {
+    "id": "55",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.3953496, 2.1871566",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "620",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.7917151, 0.812499",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "285",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.0748, 1.0524",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "246",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.61674, 0.62218",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "86",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.38664, 2.1753514",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "973",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "42.2671248, 2.9605047",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "658",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "40.71308, 0.58103",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "554",
+    "campo": "latitud_longitud",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "41.4447186, 2.2142943",
+    "motivo": "El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com)."
+  },
+  {
+    "id": "246",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "25002",
+    "motivo": "Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada."
+  },
+  {
+    "id": "658",
+    "campo": "codigo_postal",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "43870",
+    "motivo": "Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada."
+  },
+  {
+    "id": "55",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "CULTURA_Y_DESARROLLO_COMUNITARIO",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "620",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "MUJER",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "285",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "MIGRACION",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "246",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "INCLUSION_SOCIAL",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "86",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "CULTURA_Y_DESARROLLO_COMUNITARIO",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "973",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "CULTURA_Y_DESARROLLO_COMUNITARIO",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "658",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "CULTURA_Y_DESARROLLO_COMUNITARIO",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  },
+  {
+    "id": "554",
+    "campo": "ambito",
+    "categoria": "faltante",
+    "antes": null,
+    "despues": "INCLUSION_SOCIAL",
+    "motivo": "El XML no incluye ámbito; inferido mediante IA a partir del nombre y dentro de la lista de ámbitos permitidos."
+  }
+]
+
+Registros Rechazados:
+
+[
+  {
+    "fila": 5,
+    "id": "592",
+    "campo": "nom_de_l_entitat",
+    "categoria": "faltante",
+    "motivo": "El nombre de la entidad está vacío."
+  },
+  {
+    "fila": 10,
+    "id": "353",
+    "campo": "municipi",
+    "categoria": "faltante",
+    "motivo": "El municipio está vacío."
+  }
+]

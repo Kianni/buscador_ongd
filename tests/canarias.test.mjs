@@ -8,7 +8,7 @@ import {
   groupByRegistration,
   chooseArea,
   extraerCAN,
-} from '../scripts/canarias/extractor.mjs';
+} from '../extractors/canarias/extractor.mjs';
 
 test('mapStreetAddress omits the _U complement marker', () => {
     const row = {

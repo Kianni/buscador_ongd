@@ -4,10 +4,10 @@ import fs, { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extraerCAN } from '../scripts/canarias/extractor.mjs';
+import { extraerCAN } from '../extractors/canarias/extractor.mjs';
 import { AlmacenMemoria } from '../api/almacen-memoria.mjs';
 import { crearServidor } from '../api/server.mjs';
-import { exportarEntrega } from '../scripts/exportar-entrega.mjs';
+import { exportarEntrega } from '../tools/exportar-entrega.mjs';
 
 const leer = ruta => fs.readFileSync(new URL(ruta, import.meta.url), 'utf8');
 
@@ -53,7 +53,7 @@ test('una fila conflictiva posterior no sustituye a la fila seleccionada', async
 });
 
 test('el fichero canario completo selecciona ámbitos por registro sin red y elimina marcadores _U', async () => {
-  const contenido = fs.readFileSync(new URL('../data/datos-abiertos-csv-segundo-trimestre26.json', import.meta.url), 'utf8');
+  const contenido = fs.readFileSync(new URL('../data/input/datos-abiertos-csv-segundo-trimestre26.json', import.meta.url), 'utf8');
   const { entidades, informe } = await extraerCAN(contenido);
 
   assert.equal(informe.resumen.leidos, 810);
@@ -68,7 +68,7 @@ test('el fichero canario completo selecciona ámbitos por registro sin red y eli
 
 test('la API carga Canarias en memoria y deja los datos duraderos intactos', async () => {
   const almacen = new AlmacenMemoria();
-  const dirDatos = fileURLToPath(new URL('../data/', import.meta.url));
+  const dirDatos = fileURLToPath(new URL('../data/input/', import.meta.url));
   const servidor = crearServidor({ dirDatos, maxBytes: 10 * 1024 * 1024 }, almacen);
   await new Promise(resolve => servidor.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${servidor.address().port}`;
@@ -85,7 +85,7 @@ test('la API carga Canarias en memoria y deja los datos duraderos intactos', asy
       body: JSON.stringify({
         fuentes: [{
           fuente: 'CAN',
-          contenido: leer('../data/datos-abiertos-csv-segundo-trimestre26.json'),
+          contenido: leer('../data/input/datos-abiertos-csv-segundo-trimestre26.json'),
         }],
       }),
     });
@@ -102,12 +102,11 @@ test('la API carga Canarias en memoria y deja los datos duraderos intactos', asy
 test('exportarEntrega genera los TXT de Canarias desde el informe y los datos', () => {
   const raiz = mkdtempSync(path.join(os.tmpdir(), 'ongd-export-'));
   try {
-    const salida = path.join(raiz, 'scripts/canarias/salida');
+    const salida = path.join(raiz, 'data/output/canarias');
     mkdirSync(salida, { recursive: true });
-    mkdirSync(path.join(raiz, 'entrega1'));
     writeFileSync(path.join(salida, 'entidades_CAN.json'), JSON.stringify([{
       cod_entidad: 'CAN:1', nombre: 'Entidad', ambito: null, direccion: null,
-      codigo_postal: null, longitud: null, latitud: null, altitud: null, descripcion: null,
+      codigo_postal: null, longitud: null, latitud: null, descripcion: null,
       contacto: null, url: null,
       en_localidad: { codigo: '28001', nombre: 'Madrid', en_provincia: { codigo: '28', nombre: 'Madrid' } },
     }]));

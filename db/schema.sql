@@ -30,13 +30,13 @@ create table if not exists entidad (
   codigo_postal   text,
   longitud        double precision check (longitud between -180 and 180),
   latitud         double precision check (latitud between -90 and 90),
-  altitud         double precision check (altitud between -500 and 9000), -- metros sobre el nivel del mar
   descripcion     text,
   contacto        text,
   url             text,
   localidad_codigo text not null references localidad (codigo),
   fuente          text not null check (fuente in ('CAT', 'CV', 'CAN'))
 );
+alter table entidad drop column if exists altitud;
 create index if not exists entidad_localidad_idx on entidad (localidad_codigo);
 create index if not exists entidad_codigo_postal_idx on entidad (codigo_postal);
 create index if not exists entidad_ambito_idx on entidad (ambito);
@@ -100,11 +100,10 @@ begin
   join localidad l on l.codigo = e -> 'en_localidad' ->> 'codigo'
   where lower(l.nombre) <> lower(e -> 'en_localidad' ->> 'nombre');
 
-  insert into entidad (cod_entidad, nombre, ambito, direccion, codigo_postal, longitud, latitud, altitud,
+  insert into entidad (cod_entidad, nombre, ambito, direccion, codigo_postal, longitud, latitud,
                        descripcion, contacto, url, localidad_codigo, fuente)
   select e ->> 'cod_entidad', e ->> 'nombre', (e ->> 'ambito')::ambito, e ->> 'direccion',
          e ->> 'codigo_postal', (e ->> 'longitud')::double precision, (e ->> 'latitud')::double precision,
-         (e ->> 'altitud')::double precision,
          e ->> 'descripcion', e ->> 'contacto', e ->> 'url', e -> 'en_localidad' ->> 'codigo', p_fuente
   from jsonb_array_elements(p_entidades) e;
   get diagnostics n_ent = row_count;

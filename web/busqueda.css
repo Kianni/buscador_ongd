@@ -1,0 +1,114 @@
+:root {
+  --fondo: #f5f6f8;
+  --superficie: #ffffff;
+  --texto: #1f2328;
+  --texto-suave: #59636e;
+  --borde: #d0d7de;
+  --acento: #2b4c9b;
+  --ok: #1b7f3b;
+  --error: #b00020;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--texto); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+
+.barra-superior { background: var(--superficie); border-bottom: 1px solid var(--borde); }
+.nav { max-width: 1180px; margin: 0 auto; padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.marca { font-weight: 600; font-size: 1rem; color: var(--texto); }
+.enlaces-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+.enlaces-nav a { text-decoration: none; color: var(--texto-suave); padding: 6px 12px; border-radius: 6px; font-size: .92rem; }
+.enlaces-nav a:hover { background: #eef1f5; color: var(--texto); }
+.enlaces-nav a.activo { background: #e8eefc; color: var(--acento); font-weight: 600; }
+
+main { max-width: 1180px; margin: 0 auto; padding: 32px 24px 64px; display: flex; flex-direction: column; gap: 28px; }
+.cabecera-pagina { text-align: center; }
+h1 { font-weight: 500; font-size: 1.9rem; margin: 0 0 6px; }
+h2 { font-weight: 600; font-size: 1.2rem; margin: 0; }
+.estado-api { margin: 0; font-size: .9rem; color: var(--texto-suave); }
+.estado-api.error { color: var(--error); }
+.estado-api.ok { color: var(--ok); }
+
+.panel { background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px; padding: 22px 24px; display: flex; flex-direction: column; gap: 16px; }
+.panel-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.subtitulo { margin: 4px 0 0; font-size: .88rem; color: var(--texto-suave); }
+.subtitulo code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; font-size: .84rem; }
+.insignia { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; background: #e8eefc; color: var(--acento); font-size: .85rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.grid-filtros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; align-items: end; }
+.campo { display: flex; flex-direction: column; gap: 5px; font-size: .88rem; color: var(--texto-suave); }
+.campo-ancho { grid-column: span 2; }
+.campo input, .campo select { font: inherit; font-size: .95rem; padding: 8px 10px; border: 1px solid var(--borde); border-radius: 6px; background: #fff; color: var(--texto); width: 100%; }
+.campo input:focus-visible, .campo select:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #6a8cff; outline-offset: 2px; }
+
+.acciones-filtros { display: flex; gap: 10px; flex-wrap: wrap; grid-column: 1 / -1; justify-content: flex-end; margin-top: 4px; }
+button { font: inherit; font-size: .92rem; padding: 9px 16px; border-radius: 6px; border: 1px solid transparent; cursor: pointer; }
+button:disabled { opacity: .55; cursor: not-allowed; }
+.primario { background: var(--acento); color: #fff; }
+.primario:hover:not(:disabled) { background: #213c7d; }
+.secundario { background: #fff; border-color: var(--borde); color: var(--texto); }
+.secundario:hover:not(:disabled) { background: #f3f5f8; }
+.compacto { padding: 6px 11px; font-size: .84rem; }
+
+.mensaje-panel { font-size: .9rem; color: var(--texto-suave); min-height: 1.2em; }
+.mensaje-panel.error { color: var(--error); }
+
+.tabla-contenedor { overflow-x: auto; border: 1px solid #e6ebf1; border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #eef1f5; vertical-align: top; }
+thead th { background: #f8f9fb; font-weight: 600; color: var(--texto-suave); white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #f9fbff; }
+.celda-nombre { font-weight: 600; }
+.celda-desc { display: block; margin-top: 3px; font-weight: 400; font-size: .8rem; color: var(--texto-suave); max-width: 34ch; }
+.etiqueta-ambito { display: inline-block; padding: 2px 8px; border-radius: 4px; background: #eef3ff; color: var(--acento); font-size: .78rem; font-weight: 500; }
+.etiqueta-fuente { display: inline-block; padding: 2px 7px; border-radius: 4px; background: #eef1f5; color: var(--texto); font-size: .76rem; font-weight: 600; }
+.celda-contacto { font-size: .82rem; display: flex; flex-direction: column; gap: 3px; }
+.celda-contacto a { color: var(--acento); word-break: break-all; }
+
+.controles-mapa { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.marco-mapa { position: relative; border: 1px solid var(--borde); border-radius: 8px; overflow: hidden; background: #e8edf2; }
+.mapa { width: 100%; height: 520px; }
+
+.popup-mapa {
+  position: relative;
+  background: #ffffff;
+  border: 1px solid #c2cbd6;
+  border-radius: 8px;
+  padding: 12px 32px 12px 14px;
+  min-width: 240px;
+  max-width: 340px;
+  max-height: 280px;
+  overflow-y: auto;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+  font-size: .86rem;
+}
+.popup-mapa[hidden] { display: none; }
+.popup-cerrar {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 1.1rem;
+  line-height: 1;
+}
+.popup-cerrar:hover { color: var(--texto); background: #eef1f5; border-radius: 4px; }
+.popup-item { padding: 6px 0; border-bottom: 1px solid #eef1f5; }
+.popup-item:first-child { padding-top: 0; }
+.popup-item:last-child { border-bottom: 0; padding-bottom: 0; }
+.popup-titulo { font-weight: 600; margin: 0 0 4px; color: var(--texto); }
+.popup-dato { margin: 2px 0; color: var(--texto-suave); }
+.popup-dato strong { color: var(--texto); font-weight: 500; }
+
+@media (max-width: 820px) {
+  .grid-filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .campo-ancho { grid-column: span 2; }
+}
+@media (max-width: 560px) {
+  .grid-filtros { grid-template-columns: 1fr; }
+  .campo-ancho { grid-column: span 1; }
+  .mapa { height: 400px; }
+}

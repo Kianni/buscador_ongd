@@ -11,7 +11,7 @@ const browser = process.env.BROWSER_PATH || [
 if (!browser) throw new Error('Set BROWSER_PATH to a Chrome/Edge executable.');
 const base = `http://localhost:${process.env.PORT || 3000}`;
 assert.equal((await fetch(base)).status, 200);
-assert.equal((await fetch(`${base}/data/global_schema.py`)).status, 404);
+assert.equal((await fetch(`${base}/db/global_schema.py`)).status, 404);
 assert.equal((await fetch(`${base}/mvp/%2e%2e%2fREADME.md`)).status, 404);
 
 const profile = path.resolve('.browser-test', `profile-${Date.now()}`);

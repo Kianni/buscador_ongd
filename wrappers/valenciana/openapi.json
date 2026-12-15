@@ -1,0 +1,518 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API Wrapper Comunitat Valenciana (CV)",
+    "version": "1.0.0",
+    "description": "Servicio REST independiente encargado únicamente de validar el formato CSV crudo de la fuente de datos de la Comunitat Valenciana y transformarlo a JSON estructurado, preservando los valores originales sin aplicar reglas de negocio ni acceder a la base de datos."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3004",
+      "description": "Servidor local por defecto del Wrapper CV"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Comprobar estado del servicio",
+        "description": "Devuelve el estado de salud y los metadatos básicos del wrapper de Comunitat Valenciana.",
+        "operationId": "obtenerEstadoSalud",
+        "responses": {
+          "200": {
+            "description": "Servicio disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaHealth"
+                },
+                "example": {
+                  "estado": "ok",
+                  "servicio": "wrapper-valenciana",
+                  "fuente": "CV",
+                  "formato_entrada": "CSV"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Obtener especificación OpenAPI",
+        "description": "Devuelve este documento OpenAPI 3.0.3 en formato JSON.",
+        "operationId": "obtenerOpenApi",
+        "responses": {
+          "200": {
+            "description": "Documento OpenAPI 3.0.3",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wrapper/cv": {
+      "post": {
+        "summary": "Convertir CSV crudo de Comunitat Valenciana a JSON",
+        "description": "Recibe el archivo CSV de centros de la Comunitat Valenciana, valida su sintaxis RFC-4180 y columnas obligatorias, y devuelve cada fila como un objeto JSON con los valores originales sin modificar.",
+        "operationId": "convertirCsvValenciana",
+        "requestBody": {
+          "required": true,
+          "description": "Contenido CSV crudo con la cabecera de la Comunitat Valenciana.",
+          "content": {
+            "text/csv": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "WKT,id,ni_centro,tipo_centro,nombre,max,entidad,domici,leyenda,cod_ine_mun,provincia,comarca,municipio,sector,clasificacion,pobtotal,email,telefono,f_resolu,x_25830,y_25830\nPOINT (714093 4317869),310,1243,CENTRO OCUPACIONAL PARA PERSONAS CON DISCAPACIDAD O DIVERSIDAD FUNCIONAL,CENTRO OCUPACIONAL LA COSTERA CANAL,75,ASPROMIVISE,\"calle VALERIO CATULO, 1\",Entidad Privada,46145,València/Valencia,la Costera,Xàtiva,PERSONAS CON DISCAPACIDAD,PERSONAS CON DISCAPACIDAD,28973,CENTROCOSTERA_ADMINISTRACION@HOTMAIL.COM,962283801,1997-06-12 00:00:00,714093,4317869\nPOINT (736785 4410611),1368,10186,CENTRO OCUPACIONAL PARA PERSONAS CON DISCAPACIDAD O DIVERSIDAD FUNCIONAL,\"CENTRO OCUPACIONAL \"\"BELCAIRE\"\"\",50,INSTITUTO VALENCIANO DE SERVICIOS SOCIALES,\"PDA. DE LA COVA, S/N\",Entidad Propia,12126,Castelló/Castellón,la Plana Baixa,la Vall d'Uixó,PERSONAS CON DISCAPACIDAD,PERSONAS CON DISCAPACIDAD,31819,IVAS_BELCAIRE@GVA.ES,964696060,1995-12-31 00:00:00,736785,4410611"
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "WKT,id,ni_centro,tipo_centro,nombre,max,entidad,domici,leyenda,cod_ine_mun,provincia,comarca,municipio,sector,clasificacion,pobtotal,email,telefono,f_resolu,x_25830,y_25830\nPOINT (701407 4237993),1585,11244,RESIDENCIA PARA PERSONAS MAYORES,CENTRO CASAVERDE ELCHE,150,\"CENTRO CASAVERDE ELCHE, S.L.\",\"DE LA LIBERTAD, esq. C/MARIANO BENLLIURE, esq. C/VICENTE ALONSO PEREZ\",Entidad Privada,03065,Alacant/Alicante,el Baix Vinalopó,,PERSONAS MAYORES,PERSONAS MAYORES,227659,,625509689,2024-01-30 00:00:00,701407,4237993"
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "CSV validado y convertido correctamente a JSON estructurado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaWrapperCV"
+                },
+                "example": {
+                  "fuente": "CV",
+                  "formato_entrada": "CSV",
+                  "total": 2,
+                  "registros": [
+                    {
+                      "WKT": "POINT (714093 4317869)",
+                      "id": "310",
+                      "ni_centro": "1243",
+                      "tipo_centro": "CENTRO OCUPACIONAL PARA PERSONAS CON DISCAPACIDAD O DIVERSIDAD FUNCIONAL",
+                      "nombre": "CENTRO OCUPACIONAL LA COSTERA CANAL",
+                      "max": "75",
+                      "entidad": "ASPROMIVISE",
+                      "domici": "calle VALERIO CATULO, 1",
+                      "leyenda": "Entidad Privada",
+                      "cod_ine_mun": "46145",
+                      "provincia": "València/Valencia",
+                      "comarca": "la Costera",
+                      "municipio": "Xàtiva",
+                      "sector": "PERSONAS CON DISCAPACIDAD",
+                      "clasificacion": "PERSONAS CON DISCAPACIDAD",
+                      "pobtotal": "28973",
+                      "email": "CENTROCOSTERA_ADMINISTRACION@HOTMAIL.COM",
+                      "telefono": "962283801",
+                      "f_resolu": "1997-06-12 00:00:00",
+                      "x_25830": "714093",
+                      "y_25830": "4317869"
+                    },
+                    {
+                      "WKT": "POINT (736785 4410611)",
+                      "id": "1368",
+                      "ni_centro": "10186",
+                      "tipo_centro": "CENTRO OCUPACIONAL PARA PERSONAS CON DISCAPACIDAD O DIVERSIDAD FUNCIONAL",
+                      "nombre": "CENTRO OCUPACIONAL \"BELCAIRE\"",
+                      "max": "50",
+                      "entidad": "INSTITUTO VALENCIANO DE SERVICIOS SOCIALES",
+                      "domici": "PDA. DE LA COVA, S/N",
+                      "leyenda": "Entidad Propia",
+                      "cod_ine_mun": "12126",
+                      "provincia": "Castelló/Castellón",
+                      "comarca": "la Plana Baixa",
+                      "municipio": "la Vall d'Uixó",
+                      "sector": "PERSONAS CON DISCAPACIDAD",
+                      "clasificacion": "PERSONAS CON DISCAPACIDAD",
+                      "pobtotal": "31819",
+                      "email": "IVAS_BELCAIRE@GVA.ES",
+                      "telefono": "964696060",
+                      "f_resolu": "1995-12-31 00:00:00",
+                      "x_25830": "736785",
+                      "y_25830": "4410611"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CSV vacío, sintaxis inválida o estructura incorrecta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "examples": {
+                  "contenidoVacio": {
+                    "summary": "Contenido vacío",
+                    "value": {
+                      "error": "CONTENIDO_VACIO",
+                      "mensaje": "El contenido CSV está vacío."
+                    }
+                  },
+                  "formatoInvalido": {
+                    "summary": "Error de formato CSV",
+                    "value": {
+                      "error": "FORMATO_INVALIDO",
+                      "mensaje": "El CSV tiene comillas sin cerrar."
+                    }
+                  },
+                  "estructuraInvalida": {
+                    "summary": "Faltan columnas obligatorias",
+                    "value": {
+                      "error": "ESTRUCTURA_INVALIDA",
+                      "mensaje": "Faltan columnas obligatorias en la cabecera del CSV: x_25830, y_25830.",
+                      "detalles": {
+                        "columnas_faltantes": [
+                          "x_25830",
+                          "y_25830"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método GET no está permitido en /api/wrapper/cv."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño del archivo supera el máximo permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "PAYLOAD_DEMASIADO_GRANDE",
+                  "mensaje": "El cuerpo de la petición supera el límite máximo permitido de 10485760 bytes."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Cabecera Content-Type no soportada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "CONTENT_TYPE_NO_VALIDO",
+                  "mensaje": "Content-Type debe ser text/csv o text/plain."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RegistroValenciana": {
+        "type": "object",
+        "description": "Registro crudo correspondiente a una fila del CSV de la Comunitat Valenciana.",
+        "required": [
+          "WKT",
+          "id",
+          "tipo_centro",
+          "nombre",
+          "domici",
+          "cod_ine_mun",
+          "provincia",
+          "municipio",
+          "sector",
+          "email",
+          "telefono",
+          "x_25830",
+          "y_25830"
+        ],
+        "properties": {
+          "WKT": {
+            "type": "string",
+            "description": "Geometría en formato WKT (UTM EPSG:25830).",
+            "example": "POINT (714093 4317869)"
+          },
+          "id": {
+            "type": "string",
+            "description": "Identificador crudo del centro en el origen.",
+            "example": "310"
+          },
+          "ni_centro": {
+            "type": "string",
+            "description": "Número de identificación del centro.",
+            "example": "1243"
+          },
+          "tipo_centro": {
+            "type": "string",
+            "description": "Tipología del centro.",
+            "example": "CENTRO OCUPACIONAL PARA PERSONAS CON DISCAPACIDAD O DIVERSIDAD FUNCIONAL"
+          },
+          "nombre": {
+            "type": "string",
+            "description": "Denominación cruda del centro.",
+            "example": "CENTRO OCUPACIONAL LA COSTERA CANAL"
+          },
+          "max": {
+            "type": "string",
+            "description": "Capacidad máxima declarada.",
+            "example": "75"
+          },
+          "entidad": {
+            "type": "string",
+            "description": "Entidad titular del centro.",
+            "example": "ASPROMIVISE"
+          },
+          "domici": {
+            "type": "string",
+            "description": "Dirección postal cruda.",
+            "example": "calle VALERIO CATULO, 1"
+          },
+          "leyenda": {
+            "type": "string",
+            "description": "Titularidad o leyenda del centro.",
+            "example": "Entidad Privada"
+          },
+          "cod_ine_mun": {
+            "type": "string",
+            "description": "Código INE del municipio preservado como texto.",
+            "example": "03065"
+          },
+          "provincia": {
+            "type": "string",
+            "description": "Nombre de la provincia tal cual aparece en el CSV.",
+            "example": "Alacant/Alicante"
+          },
+          "comarca": {
+            "type": "string",
+            "description": "Comarca de ubicación.",
+            "example": "el Baix Vinalopó"
+          },
+          "municipio": {
+            "type": "string",
+            "description": "Nombre del municipio tal cual aparece en el CSV.",
+            "example": "Xàtiva"
+          },
+          "sector": {
+            "type": "string",
+            "description": "Sector de actividad del centro.",
+            "example": "PERSONAS CON DISCAPACIDAD"
+          },
+          "clasificacion": {
+            "type": "string",
+            "description": "Clasificación del centro.",
+            "example": "PERSONAS CON DISCAPACIDAD"
+          },
+          "pobtotal": {
+            "type": "string",
+            "description": "Población total del municipio en el fichero de origen.",
+            "example": "28973"
+          },
+          "email": {
+            "type": "string",
+            "description": "Correo electrónico crudo (incluyendo valores como zero@gva.es o cadena vacía).",
+            "example": "CENTROCOSTERA_ADMINISTRACION@HOTMAIL.COM"
+          },
+          "telefono": {
+            "type": "string",
+            "description": "Teléfono de contacto crudo.",
+            "example": "962283801"
+          },
+          "f_resolu": {
+            "type": "string",
+            "description": "Fecha de resolución en formato origen.",
+            "example": "1997-06-12 00:00:00"
+          },
+          "x_25830": {
+            "type": "string",
+            "description": "Coordenada X en EPSG:25830 preservada como texto.",
+            "example": "714093"
+          },
+          "y_25830": {
+            "type": "string",
+            "description": "Coordenada Y en EPSG:25830 preservada como texto.",
+            "example": "4317869"
+          }
+        },
+        "additionalProperties": {
+          "type": "string"
+        }
+      },
+      "RespuestaWrapperCV": {
+        "type": "object",
+        "required": [
+          "fuente",
+          "formato_entrada",
+          "total",
+          "registros"
+        ],
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "enum": [
+              "CV"
+            ],
+            "description": "Identificador de la fuente autonómica."
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": [
+              "CSV"
+            ],
+            "description": "Formato del fichero de entrada procesado."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Número total de registros crudos devueltos."
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroValenciana"
+            },
+            "description": "Lista de filas del CSV convertidas a objetos JSON sin transformar valores."
+          }
+        }
+      },
+      "RespuestaHealth": {
+        "type": "object",
+        "required": [
+          "estado",
+          "servicio",
+          "fuente",
+          "formato_entrada"
+        ],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "example": "ok"
+          },
+          "servicio": {
+            "type": "string",
+            "example": "wrapper-valenciana"
+          },
+          "fuente": {
+            "type": "string",
+            "enum": [
+              "CV"
+            ]
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": [
+              "CSV"
+            ]
+          }
+        }
+      },
+      "ErrorRespuesta": {
+        "type": "object",
+        "required": [
+          "error",
+          "mensaje"
+        ],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Código máquina del error.",
+            "enum": [
+              "CONTENIDO_VACIO",
+              "FORMATO_INVALIDO",
+              "ESTRUCTURA_INVALIDA",
+              "NO_ENCONTRADO",
+              "METODO_NO_PERMITIDO",
+              "PAYLOAD_DEMASIADO_GRANDE",
+              "CONTENT_TYPE_NO_VALIDO",
+              "ERROR_INTERNO"
+            ]
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Descripción legible del error."
+          },
+          "detalles": {
+            "type": "object",
+            "description": "Información adicional sobre el error de validación cuando aplica.",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  }
+}

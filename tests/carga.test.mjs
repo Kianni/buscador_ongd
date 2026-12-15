@@ -10,7 +10,7 @@ import { problemasDeEntidad } from '../api/validar.mjs';
 import { procesarEmails, procesarTelefonos, procesarUrl } from '../lib/contacto.mjs';
 
 const require = createRequire(import.meta.url);
-const { extraerCAT } = require('../scripts/catalunya/extractor.js');
+const { extraerCAT } = require('../extractors/catalunya/extractor.js');
 const leer = nombre => fs.readFileSync(new URL(`./fixtures/${nombre}`, import.meta.url), 'utf8');
 
 async function conServidor(prueba, almacen = new AlmacenMemoria()) {
@@ -105,7 +105,7 @@ test('Cataluña: formato común, duplicados, rechazos y reparaciones del archivo
 });
 
 test('Cataluña: el archivo completo se carga sin rechazos', async () => {
-  const { informe } = await extraerCAT(fs.readFileSync(new URL('../data/Entitats_ONGD_pretty.xml', import.meta.url), 'utf8'));
+  const { informe } = await extraerCAT(fs.readFileSync(new URL('../data/input/Entitats_ONGD_pretty.xml', import.meta.url), 'utf8'));
   assert.equal(informe.resumen.leidos, 765);
   assert.equal(informe.resumen.rechazados, 0);
 });

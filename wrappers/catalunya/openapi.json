@@ -1,0 +1,397 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "API del Wrapper de Catalunya (CAT)",
+    "version": "1.0.0",
+    "description": "Servicio REST independiente encargado únicamente de validar el archivo XML crudo del registro de ONGD de Catalunya (`<registre_ongd><entitat>...</entitat></registre_ongd>`) y transformarlo a JSON estructurado. No aplica reglas de negocio ni transformaciones de limpieza, normalización o deduplicación: preserva los valores originales tal cual vienen en el XML."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3003",
+      "description": "Servidor local del Wrapper de Catalunya (puerto por defecto 3003)"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Comprobación de estado del servicio",
+        "description": "Devuelve el estado de salud del Wrapper de Catalunya y los metadatos de la fuente.",
+        "operationId": "obtenerSalud",
+        "responses": {
+          "200": {
+            "description": "Servicio operativo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaHealth"
+                },
+                "example": {
+                  "estado": "ok",
+                  "servicio": "wrapper-catalunya",
+                  "fuente": "CAT",
+                  "formato_entrada": "XML"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido. Use: GET, OPTIONS."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Especificación OpenAPI 3.0.3",
+        "description": "Devuelve el documento JSON con la especificación OpenAPI de este wrapper.",
+        "operationId": "obtenerOpenApi",
+        "responses": {
+          "200": {
+            "description": "Especificación OpenAPI en formato JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wrapper/cat": {
+      "post": {
+        "summary": "Convierte XML crudo de Catalunya a JSON estructurado",
+        "description": "Valida que el cuerpo de la petición sea un XML bien formado con estructura `<registre_ongd><entitat>...</entitat></registre_ongd>` y devuelve todos los registros con sus campos crudos intactos (sin perder ceros a la izquierda ni alterar valores).",
+        "operationId": "convertirXmlCatalunya",
+        "requestBody": {
+          "required": true,
+          "description": "Contenido XML crudo del registro de ONGD de Catalunya.",
+          "content": {
+            "application/xml": {
+              "schema": {
+                "type": "string"
+              },
+              "example": "<?xml version='1.0' encoding='utf-8'?>\n<registre_ongd>\n  <entitat>\n    <n_mero_registre>55</n_mero_registre>\n    <nom_de_l_entitat>AssociacióEntrepobles</nom_de_l_entitat>\n    <naturalesa>AssociacióEstatal</naturalesa>\n    <cif_entitat>G58544057</cif_entitat>\n    <adre_a>AvMeridiana30-32,entl2ºB</adre_a>\n    <codi_postal>8018</codi_postal>\n    <municipi>Barcelona</municipi>\n    <tel_fon>932683366</tel_fon>\n    <tel_fon_m_bil>690819413</tel_fon_m_bil>\n    <correu_electr_nic>info@entrepueblos.org</correu_electr_nic>\n    <web>http://wwwentrepoblesorg</web>\n  </entitat>\n  <entitat>\n    <n_mero_registre>86</n_mero_registre>\n    <nom_de_l_entitat>AssociacióSOLIDARA,SolidaritatCatalanaperalacooperacióielsdretshumans</nom_de_l_entitat>\n    <naturalesa>Associació</naturalesa>\n    <cif_entitat>G64042609</cif_entitat>\n    <adre_a>ViaLaietana48Apral2</adre_a>\n    <codi_postal>08003</codi_postal>\n    <municipi>BARCELONA</municipi>\n    <tel_fon>934813660</tel_fon>\n    <tel_fon_m_bil>645710938</tel_fon_m_bil>\n    <correu_electr_nic>solidara@intersindical-csC.org</correu_electr_nic>\n    <web>http://solidaracat</web>\n  </entitat>\n</registre_ongd>"
+            },
+            "text/xml": {
+              "schema": {
+                "type": "string"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "XML validado y transformado correctamente a JSON estructurado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RespuestaWrapperCAT"
+                },
+                "example": {
+                  "fuente": "CAT",
+                  "formato_entrada": "XML",
+                  "total": 2,
+                  "registros": [
+                    {
+                      "n_mero_registre": "55",
+                      "nom_de_l_entitat": "AssociacióEntrepobles",
+                      "naturalesa": "AssociacióEstatal",
+                      "cif_entitat": "G58544057",
+                      "adre_a": "AvMeridiana30-32,entl2ºB",
+                      "codi_postal": "8018",
+                      "municipi": "Barcelona",
+                      "tel_fon": "932683366",
+                      "tel_fon_m_bil": "690819413",
+                      "correu_electr_nic": "info@entrepueblos.org",
+                      "web": "http://wwwentrepoblesorg"
+                    },
+                    {
+                      "n_mero_registre": "86",
+                      "nom_de_l_entitat": "AssociacióSOLIDARA,SolidaritatCatalanaperalacooperacióielsdretshumans",
+                      "naturalesa": "Associació",
+                      "cif_entitat": "G64042609",
+                      "adre_a": "ViaLaietana48Apral2",
+                      "codi_postal": "08003",
+                      "municipi": "BARCELONA",
+                      "tel_fon": "934813660",
+                      "tel_fon_m_bil": "645710938",
+                      "correu_electr_nic": "solidara@intersindical-csC.org",
+                      "web": "http://solidaracat"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Contenido vacío, XML mal formado o estructura `<registre_ongd>/<entitat>` inválida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "examples": {
+                  "contenidoVacio": {
+                    "summary": "Cuerpo vacío",
+                    "value": {
+                      "error": "CONTENIDO_VACIO",
+                      "mensaje": "El contenido XML está vacío."
+                    }
+                  },
+                  "xmlMalformado": {
+                    "summary": "XML mal formado",
+                    "value": {
+                      "error": "FORMATO_INVALIDO",
+                      "mensaje": "El XML no está bien formado (línea 2, columna 10): Expected closing tag 'entitat'.",
+                      "detalles": {
+                        "codigo_xml": "InvalidTag",
+                        "linea": 2,
+                        "columna": 10
+                      }
+                    }
+                  },
+                  "estructuraInvalida": {
+                    "summary": "Sin raíz registre_ongd o sin etiquetas entitat",
+                    "value": {
+                      "error": "ESTRUCTURA_INVALIDA",
+                      "mensaje": "El XML debe contener etiquetas <entitat> dentro del elemento raíz <registre_ongd>."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Método HTTP no permitido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido. Use: POST, OPTIONS."
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "El tamaño del XML supera el límite configurado (por defecto 10 MB)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "PAYLOAD_DEMASIADO_GRANDE",
+                  "mensaje": "El cuerpo de la petición supera el máximo permitido de 10485760 bytes."
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Cabecera Content-Type no soportada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "CONTENT_TYPE_NO_VALIDO",
+                  "mensaje": "Content-Type debe ser application/xml, text/xml o text/plain."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno inesperado del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "RegistroCatalunya": {
+        "type": "object",
+        "description": "Registro crudo correspondiente a un elemento `<entitat>` del XML de Catalunya. Todos los valores se preservan como texto tal como aparecen en origen.",
+        "additionalProperties": true,
+        "properties": {
+          "n_mero_registre": {
+            "type": "string",
+            "description": "Número de registro en origen.",
+            "example": "86"
+          },
+          "nom_de_l_entitat": {
+            "type": "string",
+            "description": "Nombre crudo de la entidad tal como aparece en el XML.",
+            "example": "AssociacióEntrepobles"
+          },
+          "naturalesa": {
+            "type": "string",
+            "description": "Naturaleza jurídica en origen.",
+            "example": "AssociacióEstatal"
+          },
+          "cif_entitat": {
+            "type": "string",
+            "description": "CIF/NIF de la entidad en origen.",
+            "example": "G58544057"
+          },
+          "adre_a": {
+            "type": "string",
+            "description": "Dirección postal cruda.",
+            "example": "ViaLaietana48Apral2"
+          },
+          "codi_postal": {
+            "type": "string",
+            "description": "Código postal preservado como cadena para no perder ceros a la izquierda ni formatos originales.",
+            "example": "08003"
+          },
+          "municipi": {
+            "type": "string",
+            "description": "Municipio en origen.",
+            "example": "BARCELONA"
+          },
+          "tel_fon": {
+            "type": "string",
+            "description": "Teléfono fijo crudo.",
+            "example": "934813660"
+          },
+          "tel_fon_m_bil": {
+            "type": "string",
+            "description": "Teléfono móvil crudo.",
+            "example": "645710938"
+          },
+          "correu_electr_nic": {
+            "type": "string",
+            "description": "Correo electrónico crudo.",
+            "example": "solidara@intersindical-csC.org"
+          },
+          "web": {
+            "type": "string",
+            "description": "URL web cruda.",
+            "example": "http://solidaracat"
+          }
+        }
+      },
+      "RespuestaWrapperCAT": {
+        "type": "object",
+        "required": ["fuente", "formato_entrada", "total", "registros"],
+        "properties": {
+          "fuente": {
+            "type": "string",
+            "enum": ["CAT"],
+            "description": "Identificador de la fuente autonómica."
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": ["XML"],
+            "description": "Formato de entrada validado por el wrapper."
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Número total de elementos `<entitat>` extraídos."
+          },
+          "registros": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistroCatalunya"
+            },
+            "description": "Listado de registros crudos extraídos del XML."
+          }
+        }
+      },
+      "RespuestaHealth": {
+        "type": "object",
+        "required": ["estado", "servicio", "fuente", "formato_entrada"],
+        "properties": {
+          "estado": {
+            "type": "string",
+            "enum": ["ok"]
+          },
+          "servicio": {
+            "type": "string",
+            "example": "wrapper-catalunya"
+          },
+          "fuente": {
+            "type": "string",
+            "enum": ["CAT"]
+          },
+          "formato_entrada": {
+            "type": "string",
+            "enum": ["XML"]
+          }
+        }
+      },
+      "ErrorRespuesta": {
+        "type": "object",
+        "required": ["error", "mensaje"],
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Código simbólico de error.",
+            "enum": [
+              "CONTENIDO_VACIO",
+              "FORMATO_INVALIDO",
+              "ESTRUCTURA_INVALIDA",
+              "NO_ENCONTRADO",
+              "METODO_NO_PERMITIDO",
+              "PAYLOAD_DEMASIADO_GRANDE",
+              "CONTENT_TYPE_NO_VALIDO",
+              "ERROR_INTERNO"
+            ]
+          },
+          "mensaje": {
+            "type": "string",
+            "description": "Descripción legible del error."
+          },
+          "detalles": {
+            "type": "object",
+            "description": "Metadatos opcionales del error (por ejemplo, línea y columna del XML o índice del registro).",
+            "additionalProperties": true
+          }
+        }
+      }
+    }
+  }
+}
