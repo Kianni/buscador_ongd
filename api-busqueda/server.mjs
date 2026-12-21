@@ -1,4 +1,11 @@
-// Servidor HTTP independiente de la API de Búsqueda. Sin dependencias externas: node api-busqueda/server.mjs
+/**
+ * Servidor HTTP independiente de la API de Búsqueda.
+ *
+ * Expone los endpoints de solo lectura (`GET`) para búsqueda filtrada (`/api/busqueda`),
+ * catálogo de filtros disponibles (`/api/busqueda/filtros`), puntos geolocalizados para
+ * el mapa (`/api/mapa`), estado de salud (`/health`) y documentación OpenAPI (`/openapi.json`, `/docs`).
+ * Implementado directamente sobre `node:http` sin dependencias externas.
+ */
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -53,12 +60,14 @@ const HTML_DOCS = `<!doctype html>
 </html>
 `;
 
+/** Mapeo entre códigos de error de repositorio y códigos de estado HTTP. */
 const ESTADO_ERROR_REPOSITORIO = {
   SIN_CONEXION: 502,
   ERROR_ALMACEN: 502,
   CLAVE_NO_VALIDA: 500,
 };
 
+/** Lista blanca de rutas válidas; todas admiten únicamente `GET` y `OPTIONS`. */
 const RUTAS_GET = new Set([
   '/health',
   '/openapi.json',
@@ -68,6 +77,7 @@ const RUTAS_GET = new Set([
   '/api/mapa',
 ]);
 
+/** Error HTTP interno para respuestas controladas (p. ej. 405 Method Not Allowed). */
 class ErrorHttp extends Error {
   constructor(estado, codigo, mensaje, cabeceras = {}) {
     super(mensaje);
@@ -78,6 +88,14 @@ class ErrorHttp extends Error {
   }
 }
 
+/**
+ * Selecciona el repositorio de lectura adecuado según la configuración:
+ * Supabase si hay credenciales, archivo JSON compartido si `localDbFile` está definido,
+ * o memoria RAM en caso contrario.
+ *
+ * @param {object} config Configuración cargada por `cargarConfig`.
+ * @returns {RepositorioSupabase|RepositorioArchivo|RepositorioMemoria} Instancia del repositorio.
+ */
 export function crearRepositorio(config) {
   if (config?.supabaseUrl && config?.supabaseClave) {
     return new RepositorioSupabase({ url: config.supabaseUrl, clave: config.supabaseClave });
@@ -88,6 +106,13 @@ export function crearRepositorio(config) {
   return new RepositorioMemoria();
 }
 
+/**
+ * Crea la instancia del servidor HTTP de la API de Búsqueda sin vincular el puerto todavía.
+ *
+ * @param {object} [config=cargarConfig()] Configuración de la API.
+ * @param {object} [repositorio=crearRepositorio(config)] Repositorio inyectable (útil para tests).
+ * @returns {http.Server} Servidor HTTP listo para `.listen()`.
+ */
 export function crearServidor(config = cargarConfig(), repositorio = crearRepositorio(config)) {
   const enviarJson = (res, estado, cuerpo, cabecerasExtra = {}) => {
     res.writeHead(estado, { ...CABECERAS_JSON, ...cabecerasExtra });

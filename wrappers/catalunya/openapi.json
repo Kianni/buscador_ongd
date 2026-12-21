@@ -47,6 +47,20 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "Error interno inesperado del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
+                }
+              }
+            }
           }
         }
       }
@@ -73,6 +87,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "Método no permitido. Use: GET, OPTIONS."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno inesperado del servidor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -91,19 +123,49 @@
           "content": {
             "application/xml": {
               "schema": {
-                "type": "string"
-              },
-              "example": "<?xml version='1.0' encoding='utf-8'?>\n<registre_ongd>\n  <entitat>\n    <n_mero_registre>55</n_mero_registre>\n    <nom_de_l_entitat>AssociacióEntrepobles</nom_de_l_entitat>\n    <naturalesa>AssociacióEstatal</naturalesa>\n    <cif_entitat>G58544057</cif_entitat>\n    <adre_a>AvMeridiana30-32,entl2ºB</adre_a>\n    <codi_postal>8018</codi_postal>\n    <municipi>Barcelona</municipi>\n    <tel_fon>932683366</tel_fon>\n    <tel_fon_m_bil>690819413</tel_fon_m_bil>\n    <correu_electr_nic>info@entrepueblos.org</correu_electr_nic>\n    <web>http://wwwentrepoblesorg</web>\n  </entitat>\n  <entitat>\n    <n_mero_registre>86</n_mero_registre>\n    <nom_de_l_entitat>AssociacióSOLIDARA,SolidaritatCatalanaperalacooperacióielsdretshumans</nom_de_l_entitat>\n    <naturalesa>Associació</naturalesa>\n    <cif_entitat>G64042609</cif_entitat>\n    <adre_a>ViaLaietana48Apral2</adre_a>\n    <codi_postal>08003</codi_postal>\n    <municipi>BARCELONA</municipi>\n    <tel_fon>934813660</tel_fon>\n    <tel_fon_m_bil>645710938</tel_fon_m_bil>\n    <correu_electr_nic>solidara@intersindical-csC.org</correu_electr_nic>\n    <web>http://solidaracat</web>\n  </entitat>\n</registre_ongd>"
+                "type": "object",
+                "xml": {
+                  "name": "registre_ongd"
+                },
+                "required": ["entitat"],
+                "properties": {
+                  "entitat": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/RegistroCatalunya",
+                      "xml": {
+                        "name": "entitat"
+                      }
+                    }
+                  }
+                }
+              }
             },
             "text/xml": {
               "schema": {
-                "type": "string"
+                "type": "object",
+                "xml": {
+                  "name": "registre_ongd"
+                },
+                "required": ["entitat"],
+                "properties": {
+                  "entitat": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/RegistroCatalunya",
+                      "xml": {
+                        "name": "entitat"
+                      }
+                    }
+                  }
+                }
               }
             },
             "text/plain": {
               "schema": {
                 "type": "string"
-              }
+              },
+              "example": "<?xml version='1.0' encoding='utf-8'?>\n<registre_ongd>\n  <entitat>\n    <n_mero_registre>55</n_mero_registre>\n    <nom_de_l_entitat>AssociacióEntrepobles</nom_de_l_entitat>\n    <naturalesa>AssociacióEstatal</naturalesa>\n    <cif_entitat>G58544057</cif_entitat>\n    <adre_a>AvMeridiana30-32,entl2ºB</adre_a>\n    <codi_postal>8018</codi_postal>\n    <municipi>Barcelona</municipi>\n    <tel_fon>932683366</tel_fon>\n    <tel_fon_m_bil>690819413</tel_fon_m_bil>\n    <correu_electr_nic>info@entrepueblos.org</correu_electr_nic>\n    <web>http://wwwentrepoblesorg</web>\n  </entitat>\n  <entitat>\n    <n_mero_registre>86</n_mero_registre>\n    <nom_de_l_entitat>AssociacióSOLIDARA,SolidaritatCatalanaperalacooperacióielsdretshumans</nom_de_l_entitat>\n    <naturalesa>Associació</naturalesa>\n    <cif_entitat>G64042609</cif_entitat>\n    <adre_a>ViaLaietana48Apral2</adre_a>\n    <codi_postal>08003</codi_postal>\n    <municipi>BARCELONA</municipi>\n    <tel_fon>934813660</tel_fon>\n    <tel_fon_m_bil>645710938</tel_fon_m_bil>\n    <correu_electr_nic>solidara@intersindical-csC.org</correu_electr_nic>\n    <web>http://solidaracat</web>\n  </entitat>\n</registre_ongd>"
             }
           }
         },
@@ -347,7 +409,8 @@
         "properties": {
           "estado": {
             "type": "string",
-            "enum": ["ok"]
+            "enum": ["ok"],
+            "example": "ok"
           },
           "servicio": {
             "type": "string",
@@ -374,7 +437,6 @@
               "CONTENIDO_VACIO",
               "FORMATO_INVALIDO",
               "ESTRUCTURA_INVALIDA",
-              "NO_ENCONTRADO",
               "METODO_NO_PERMITIDO",
               "PAYLOAD_DEMASIADO_GRANDE",
               "CONTENT_TYPE_NO_VALIDO",

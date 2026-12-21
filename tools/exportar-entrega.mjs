@@ -1,7 +1,13 @@
+/**
+ * @fileoverview Utilidad de exportación para generar los ficheros de texto plano
+ * (`Datos_<FUENTE>.txt` en formato TSV e `Informe_<FUENTE>.txt`) a partir de las
+ * salidas JSON generadas por los extractores.
+ */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+/** Rutas relativas a los JSON de datos e informe por cada fuente soportada. */
 const FUENTES = {
   CAT: {
     datos: 'data/output/catalunya/Entitats_ONGD_pretty.json',
@@ -17,6 +23,13 @@ const FUENTES = {
   },
 };
 
+/**
+ * Serializa una lista de entidades canónicas a formato tabular TSV (separado por tabuladores),
+ * aplanando los campos anidados `en_localidad` y `en_provincia`.
+ *
+ * @param {Array<object>} entidades - Lista de entidades normalizadas.
+ * @returns {string} Contenido TSV con cabecera en la primera línea.
+ */
 export function aTsv(entidades) {
   const columnas = [
     'cod_entidad', 'nombre', 'ambito', 'direccion', 'codigo_postal',
@@ -37,6 +50,13 @@ export function aTsv(entidades) {
   return [columnas.join('\t'), ...filas].join('\n');
 }
 
+/**
+ * Formatea un objeto de informe ETL en texto legible por secciones.
+ *
+ * @param {object} informe - Objeto JSON del informe de extracción.
+ * @param {boolean} incluirIncidenciasCanarias - Si es `true`, añade secciones detalladas específicas de Canarias (duplicados, avisos, marcadores, vacíos).
+ * @returns {string} Texto completo del informe listo para escribir en archivo.
+ */
 export function textoInforme(informe, incluirIncidenciasCanarias) {
   const secciones = [
     'Resumen:',
@@ -72,6 +92,15 @@ export function textoInforme(informe, incluirIncidenciasCanarias) {
   return secciones.join('\n\n');
 }
 
+/**
+ * Lee los JSON de salida de una fuente y genera `Datos_<FUENTE>.txt` e `Informe_<FUENTE>.txt`
+ * dentro de `data/output/entrega/`.
+ *
+ * @param {string} origen - Código de fuente ('CAT', 'CV' o 'CAN').
+ * @param {{ raiz?: string }} [opciones] - Directorio raíz desde el que resolver rutas.
+ * @returns {{ datos: string, informe: string }} Rutas absolutas de los archivos generados.
+ * @throws {Error} Si `origen` no corresponde a ninguna fuente válida.
+ */
 export function exportarEntrega(origen, { raiz = process.cwd() } = {}) {
   const fuente = String(origen ?? '').toUpperCase();
   const archivos = FUENTES[fuente];
@@ -89,6 +118,7 @@ export function exportarEntrega(origen, { raiz = process.cwd() } = {}) {
   return { datos, informe: informeTxt };
 }
 
+// Punto de entrada CLI cuando el módulo se ejecuta directamente desde Node.js.
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   try {
     const archivos = exportarEntrega(process.argv[2]);
