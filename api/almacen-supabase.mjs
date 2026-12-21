@@ -1,12 +1,34 @@
-// Almacén en Supabase. Llama a las funciones SQL de db/schema.sql (cargar_fuente, borrar_almacen, estado_almacen)
-// por PostgREST con la clave service_role, que solo vive en el servidor (nunca en el navegador).
+/**
+ * Almacén persistente sobre Supabase.
+ *
+ * Invoca las funciones RPC definidas en `db/schema.sql` (`cargar_fuente`, `borrar_almacen`,
+ * `estado_almacen`) a través de PostgREST utilizando la clave `service_role`, que solo
+ * se usa en el servidor y nunca se expone al navegador.
+ */
 import { ErrorAlmacen } from './almacen-memoria.mjs';
 
+/**
+ * Cliente RPC de Supabase que implementa el contrato de almacén de la API de Carga.
+ */
 export class AlmacenSupabase {
+  /**
+   * @param {object} opciones Configuración de conexión.
+   * @param {string} opciones.url URL base del proyecto Supabase (sin barra final).
+   * @param {string} opciones.clave Clave `service_role` de Supabase.
+   * @param {Function} [opciones.fetchFn=fetch] Implementación de `fetch` (inyectable para pruebas).
+   */
   constructor({ url, clave, fetchFn = fetch }) {
     this.tipo = 'supabase'; this.url = url; this.clave = clave; this.fetchFn = fetchFn;
   }
 
+  /**
+   * Ejecuta una función almacenada (RPC) en PostgREST y traduce los errores SQL/HTTP a `ErrorAlmacen`.
+   *
+   * @param {string} nombre Nombre de la función SQL en Supabase.
+   * @param {object} [cuerpo={}] Parámetros JSON de entrada para la función RPC.
+   * @returns {Promise<any>} Respuesta JSON deserializada de Supabase.
+   * @throws {ErrorAlmacen} Ante fallos de red, autenticación, esquema no instalado o fuente duplicada.
+   */
   async rpc(nombre, cuerpo = {}) {
     let respuesta;
     try {
@@ -31,7 +53,12 @@ export class AlmacenSupabase {
     return datos;
   }
 
+  /** Consulta el estado agregado del almacén remoto mediante `estado_almacen`. */
   async estado() { return { almacen: this.tipo, ...(await this.rpc('estado_almacen')) }; }
+
+  /** Inserta atómicamente todas las entidades de una fuente mediante `cargar_fuente`. */
   async cargar(fuente, entidades) { return this.rpc('cargar_fuente', { p_fuente: fuente, p_entidades: entidades }); }
+
+  /** Elimina todos los datos cargados en Supabase mediante `borrar_almacen`. */
   async borrar() { return this.rpc('borrar_almacen'); }
 }

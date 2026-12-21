@@ -1,21 +1,30 @@
-// Servidor HTTP independiente del Wrapper de Comunitat Valenciana (CV).
-// Sin dependencias externas: node wrappers/valenciana/server.mjs
+/**
+ * @fileoverview Servidor HTTP independiente del Wrapper de Comunitat Valenciana (CV).
+ * Expone endpoints para salud, especificación OpenAPI, Swagger UI y conversión
+ * de archivos CSV de Comunitat Valenciana a JSON estructurado.
+ * Sin dependencias externas: ejecutar con `node wrappers/valenciana/server.mjs`.
+ */
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { convertirCV, ErrorFormato } from './wrapper.mjs';
 
+/** Directorio absoluto donde reside este módulo. @type {string} */
 const DIR_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
+/** Ruta al archivo de especificación OpenAPI del wrapper de Comunitat Valenciana. @type {string} */
 const RUTA_OPENAPI = path.join(DIR_ACTUAL, 'openapi.json');
+/** Límite máximo por defecto del cuerpo de la petición HTTP (10 MiB). @type {number} */
 const MAX_BYTES_DEFECTO = 10 * 1024 * 1024; // 10 MB
 
+/** Cabeceras CORS para habilitar peticiones desde navegadores y Swagger UI. @type {Record<string, string>} */
 const CABECERAS_CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type',
 };
 
+/** Cabeceras estándar para respuestas JSON sin caché y con protección MIME. @type {Record<string, string>} */
 const CABECERAS_JSON = {
   'Content-Type': 'application/json; charset=utf-8',
   'Cache-Control': 'no-store',
@@ -23,6 +32,7 @@ const CABECERAS_JSON = {
   ...CABECERAS_CORS,
 };
 
+/** Documento HTML estático con Swagger UI apuntando a `/openapi.json`. @type {string} */
 const HTML_DOCS = `<!doctype html>
 <html lang="es">
 <head>
@@ -44,13 +54,27 @@ const HTML_DOCS = `<!doctype html>
 </html>
 `;
 
+/**
+ * Error lanzado cuando el cuerpo de la petición supera el máximo de bytes permitido.
+ */
 class ErrorPayloadDemasiadoGrande extends Error {
+  /**
+   * @param {number} maxBytes - Límite máximo configurado en bytes.
+   */
   constructor(maxBytes) {
     super(`El cuerpo de la petición supera el límite máximo permitido de ${maxBytes} bytes.`);
     this.name = 'ErrorPayloadDemasiadoGrande';
   }
 }
 
+/**
+ * Lee el flujo del cuerpo de la petición HTTP verificando que no supere `maxBytes`.
+ *
+ * @param {import('node:http').IncomingMessage} req - Petición HTTP entrante.
+ * @param {number} maxBytes - Límite máximo permitido en bytes.
+ * @returns {Promise<Buffer>} Cuerpo completo de la petición como Buffer.
+ * @throws {ErrorPayloadDemasiadoGrande} Si el tamaño acumulado excede `maxBytes`.
+ */
 async function leerCuerpo(req, maxBytes) {
   const trozos = [];
   let total = 0;
@@ -64,11 +88,32 @@ async function leerCuerpo(req, maxBytes) {
   return Buffer.concat(trozos);
 }
 
+/**
+ * Comprueba si la cabecera `Content-Type` corresponde a `text/csv` o `text/plain`
+ * (admitiendo parámetros opcionales como `; charset=utf-8`).
+ *
+ * @param {string|undefined} cabecera - Valor de la cabecera `Content-Type`.
+ * @returns {boolean} `true` si el tipo de contenido es aceptado.
+ */
 function esContentTypeCsvOTexto(cabecera) {
   return /^text\/(?:csv|plain)(?:\s*;|$)/i.test(String(cabecera ?? '').trim());
 }
 
+/**
+ * Crea e inicializa el servidor HTTP del wrapper de Comunitat Valenciana.
+ *
+ * @param {object} [opciones={}] - Opciones de configuración del servidor.
+ * @param {number} [opciones.maxBytes=MAX_BYTES_DEFECTO] - Límite máximo del payload en bytes.
+ * @returns {import('node:http').Server} Instancia del servidor HTTP lista para escuchar peticiones.
+ */
 export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
+  /**
+   * Envía una respuesta HTTP con cuerpo JSON serializado y cabeceras estándar.
+   * @param {import('node:http').ServerResponse} res - Respuesta HTTP.
+   * @param {number} estado - Código de estado HTTP.
+   * @param {unknown} cuerpo - Objeto serializable a JSON.
+   * @param {Record<string, string>} [cabecerasExtra={}] - Cabeceras adicionales opcionales.
+   */
   const enviarJson = (res, estado, cuerpo, cabecerasExtra = {}) => {
     res.writeHead(estado, { ...CABECERAS_JSON, ...cabecerasExtra });
     res.end(JSON.stringify(cuerpo));
@@ -80,6 +125,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
       const ruta = url.pathname;
       const metodo = req.method ?? 'GET';
 
+      // Gestión de peticiones preflight CORS.
       if (metodo === 'OPTIONS') {
         res.writeHead(204, {
           'Cache-Control': 'no-store',
@@ -89,6 +135,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
         return res.end();
       }
 
+      // Endpoint de comprobación de salud del servicio.
       if (ruta === '/health') {
         if (metodo !== 'GET') {
           return enviarJson(
@@ -106,6 +153,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
         });
       }
 
+      // Entrega de la especificación OpenAPI en formato JSON.
       if (ruta === '/openapi.json') {
         if (metodo !== 'GET') {
           return enviarJson(
@@ -120,6 +168,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
         return res.end(especificacion);
       }
 
+      // Entrega de la interfaz interactiva Swagger UI.
       if (ruta === '/docs') {
         if (metodo !== 'GET') {
           return enviarJson(
@@ -138,6 +187,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
         return res.end(HTML_DOCS);
       }
 
+      // Endpoint principal: valida Content-Type, lee el CSV y lo convierte a JSON.
       if (ruta === '/api/wrapper/cv') {
         if (metodo !== 'POST') {
           return enviarJson(
@@ -160,17 +210,20 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
         return enviarJson(res, 200, resultado);
       }
 
+      // Ruta desconocida -> HTTP 404.
       return enviarJson(res, 404, {
         error: 'NO_ENCONTRADO',
         mensaje: `Ruta desconocida: ${ruta}.`,
       });
     } catch (e) {
+      // Cuerpo superior al máximo permitido -> HTTP 413.
       if (e instanceof ErrorPayloadDemasiadoGrande) {
         return enviarJson(res, 413, {
           error: 'PAYLOAD_DEMASIADO_GRANDE',
           mensaje: e.message,
         });
       }
+      // Errores de formato o estructura CSV -> HTTP 400.
       if (e instanceof ErrorFormato) {
         return enviarJson(res, 400, {
           error: e.codigo,
@@ -178,6 +231,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
           ...(e.detalles !== undefined ? { detalles: e.detalles } : {}),
         });
       }
+      // Cualquier otro error inesperado -> HTTP 500.
       console.error(e);
       return enviarJson(res, 500, {
         error: 'ERROR_INTERNO',
@@ -187,6 +241,7 @@ export function crearServidor({ maxBytes = MAX_BYTES_DEFECTO } = {}) {
   });
 }
 
+// Arranque autónomo cuando el archivo se ejecuta directamente con Node.js.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const puerto = Number(process.env.WRAPPER_CV_PORT || process.env.PORT || 3004);
   const servidor = crearServidor();

@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Extractor de entidades del Registro de Entidades de Canarias (CAN).
+ * Convierte el JSON de datos abiertos al esquema común del proyecto, aplicando
+ * deduplicación por número de registro, normalización de municipios/provincias,
+ * mapeo determinista de ámbitos, limpieza de contacto/URL, geocodificación opcional
+ * y generación de un informe detallado de calidad.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -5,10 +12,22 @@ import { contarPorCategoria, posiblesDuplicados } from '../../lib/informe.mjs';
 import { procesarTelefonos, procesarUrl, SEPARADOR } from '../../lib/contacto.mjs';
 import { crearGeocodificador } from './geocodificador.mjs';
 
+/** Prefijo identificador de la fuente de datos de Canarias. */
 export const PREFIJO_FUENTE = 'CAN';
+
+/**
+ * Genera el código único de entidad anteponiendo el prefijo territorial.
+ *
+ * @param {object} item - Fila cruda del JSON de origen.
+ * @returns {string} Código con formato `CAN:<numero_registro>`.
+ */
 export const addCodeEntidad = item =>
   `${PREFIJO_FUENTE}:${item.numero_registro}`;
 
+/**
+ * Mapeo directo entre nombres de área del registro canario y ámbitos del esquema común.
+ * @type {Readonly<Record<string, string>>}
+ */
 const AREA_POR_NOMBRE = Object.freeze({
   Discapacidad: 'DISCAPACIDAD',
   'Exclusión Social': 'INCLUSION_SOCIAL',
@@ -20,6 +39,12 @@ const AREA_POR_NOMBRE = Object.freeze({
   Drogodependencia: 'SALUD_Y_ATENCION_SOCIOSANITARIA',
 });
 
+/**
+ * Mapeo por pareja compuesta (`<area_nombre>\u0000<subarea_id>`) para áreas que
+ * requieren desambiguación mediante subárea (p. ej. "Varios" y "Voluntariado").
+ * Se usa el carácter nulo `\u0000` como separador seguro de clave compuesta.
+ * @type {Readonly<Record<string, string[]>>}
+ */
 const AMBITO_POR_PAREJA = Object.freeze({
   'Varios\u0000A': ['CULTURA_Y_DESARROLLO_COMUNITARIO'],
   'Varios\u0000B': ['EMPLEO_E_INSERCION_LABORAL'],
@@ -30,11 +55,23 @@ const AMBITO_POR_PAREJA = Object.freeze({
   'Voluntariado\u00004': ['VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA', 'EDUCACION_Y_FORMACION', 'CULTURA_Y_DESARROLLO_COMUNITARIO'],
 });
 
+/**
+ * Códigos INE de las dos provincias de Canarias y sus nombres oficiales.
+ * @type {Readonly<Record<string, string>>}
+ */
 const PROVINCIAS_CANARIAS = Object.freeze({
   '35': 'Las Palmas',
   '38': 'Santa Cruz de Tenerife',
 });
 
+/**
+ * Normaliza una cadena para comparaciones insensibles a mayúsculas, tildes y espacios.
+ * - `[\u0300-\u036f]`: elimina diacríticos tras la descomposición NFD.
+ * - `\s+`: colapsa secuencias de espacios en un único espacio.
+ *
+ * @param {unknown} texto - Valor a normalizar.
+ * @returns {string} Cadena normalizada en minúsculas.
+ */
 const normalizarClave = texto => String(texto ?? '')
   .trim()
   .normalize('NFD')
@@ -42,17 +79,40 @@ const normalizarClave = texto => String(texto ?? '')
   .toLowerCase()
   .replace(/\s+/g, ' ');
 
+/**
+ * Limpia un valor textual de origen, colapsando espacios y descartando
+ * valores vacíos o el marcador `_u` (usado en el origen para indicar "sin dato").
+ *
+ * @param {unknown} valor - Valor crudo de un campo.
+ * @returns {string|null} Texto limpio o `null` si está ausente o es marcador `_u`.
+ */
 const texto = valor => {
   if (valor === null || valor === undefined) return null;
   const limpio = String(valor).replace(/\s+/g, ' ').trim();
+  // `/^_u$/i` detecta el marcador de ausencia de dato del portal canario.
   return !limpio || /^_u$/i.test(limpio) ? null : limpio;
 };
 
+/**
+ * Comprueba si un valor corresponde al marcador explícito de ausencia `_u`.
+ *
+ * @param {unknown} valor - Valor a evaluar.
+ * @returns {boolean} `true` si es la cadena `_u` (ignorando mayúsculas y espacios).
+ */
 const marcador = valor => typeof valor === 'string' && /^_u$/i.test(valor.trim());
+
+/**
+ * Genera una firma JSON determinista de una fila ordenando alfabéticamente sus claves
+ * para detectar duplicados exactos independientemente del orden de propiedades.
+ *
+ * @param {Record<string, unknown>} fila - Objeto fila del JSON de origen.
+ * @returns {string} Representación JSON canónica de la fila completa.
+ */
 const firmaDe = fila => JSON.stringify(
   Object.fromEntries(Object.entries(fila).sort(([a], [b]) => a.localeCompare(b))),
 );
 
+/** Campos que describen la actividad/área de la entidad y pueden variar entre filas de un mismo registro. */
 const CAMPOS_ACTIVIDAD = new Set([
   'area_id',
   'area_nombre',
@@ -60,6 +120,14 @@ const CAMPOS_ACTIVIDAD = new Set([
   'subarea_nombre',
 ]);
 
+/**
+ * Genera una firma JSON de la fila excluyendo los campos de actividad (`CAMPOS_ACTIVIDAD`).
+ * Permite distinguir entre filas de un mismo registro que solo añaden otra actividad
+ * frente a filas con datos de entidad conflictivos.
+ *
+ * @param {Record<string, unknown>} fila - Objeto fila del JSON de origen.
+ * @returns {string} Representación JSON canónica sin campos de actividad.
+ */
 const firmaSinActividad = fila => JSON.stringify(
   Object.fromEntries(
     Object.entries(fila)
@@ -68,6 +136,14 @@ const firmaSinActividad = fila => JSON.stringify(
   ),
 );
 
+/**
+ * Construye la dirección postal completa concatenando tipo de vía, nombre de vía,
+ * número y complemento, evitando duplicaciones redundantes (p. ej. si el nombre de la vía
+ * ya incluye el tipo o el número).
+ *
+ * @param {Record<string, unknown>} fila - Fila del registro canario.
+ * @returns {string|null} Dirección formateada o `null` si no hay ningún componente válido.
+ */
 export function mapStreetAddress(fila) {
   const tipo = texto(fila.direccion_tipo_via);
   const via = texto(fila.direccion_nombre_via);
@@ -93,12 +169,24 @@ export function mapStreetAddress(fila) {
   return partes.length ? partes.join(', ') : null;
 }
 
+/**
+ * Procesa y normaliza los campos `telefono_1` y `telefono_2` de una fila,
+ * registrando reparaciones y avisos de formato en los arreglos proporcionados.
+ *
+ * @param {Record<string, unknown>} fila - Fila de origen.
+ * @param {number} numeroFila - Número de fila (base 1) para trazabilidad en el informe.
+ * @param {Array<object>} avisos - Lista acumuladora de avisos de la entidad.
+ * @param {Array<object>} reparados - Lista acumuladora de reparaciones de la entidad.
+ * @param {string} id - Número de registro de la entidad.
+ * @returns {string|null} Teléfonos válidos deduplicados y unidos por `SEPARADOR`, o `null`.
+ */
 function crearContacto(fila, numeroFila, avisos, reparados, id) {
   const contactos = [];
   for (const campo of ['telefono_1', 'telefono_2']) {
     const bruto = texto(fila[campo]);
     if (!bruto) continue;
 
+    // Convierte el prefijo español `(34)` al estándar internacional `+34` antes de validar.
     const entrada = bruto.replace(/^\(34\)\s*/, '+34');
     const resultado = procesarTelefonos(entrada);
     if (resultado.valor) contactos.push(resultado.valor);
@@ -119,6 +207,12 @@ function crearContacto(fila, numeroFila, avisos, reparados, id) {
   return contactos.length ? [...new Set(contactos)].join(SEPARADOR) : null;
 }
 
+/**
+ * Crea la estructura base del informe de extracción para Canarias.
+ *
+ * @param {number} leidos - Total de registros leídos del JSON de entrada.
+ * @returns {object} Objeto informe inicializado con contadores en cero y listas vacías.
+ */
 function informeInicial(leidos) {
   return {
     fuente: 'Canarias',
@@ -139,6 +233,13 @@ function informeInicial(leidos) {
   };
 }
 
+/**
+ * Contabiliza en el informe los campos con marcador `_u`, campos opcionales vacíos
+ * y casos donde la isla no aplica por tratarse de entidades fuera de Canarias.
+ *
+ * @param {Array<Record<string, unknown>>} filas - Filas leídas del JSON.
+ * @param {object} informe - Objeto informe a mutar.
+ */
 function contarAusencias(filas, informe) {
   const marcadores = [
     'direccion_complemento', 'direccion_provincia_id',
@@ -163,6 +264,12 @@ function contarAusencias(filas, informe) {
   }).length;
 }
 
+/**
+ * Mapea una fila del registro canario a su ámbito global principal.
+ *
+ * @param {Record<string, unknown>} fila - Fila de origen.
+ * @returns {{ ambito: string|null, aviso: string|null }} Ámbito asignado (o `null`) y aviso descriptivo si no hay equivalencia.
+ */
 export const mapIntoGlobal = fila => {
   const area = texto(fila.area_nombre);
   const subareaId = texto(fila.subarea_id);
@@ -178,6 +285,12 @@ export const mapIntoGlobal = fila => {
   };
 };
 
+/**
+ * Devuelve todos los ámbitos globales aplicables a una fila según `area_nombre` y `subarea_id`.
+ *
+ * @param {Record<string, unknown>} fila - Fila de origen.
+ * @returns {string[]} Lista de códigos de ámbito del esquema común (puede estar vacía).
+ */
 export const ambitosDe = fila => {
   const area = texto(fila.area_nombre);
   const subareaId = texto(fila.subarea_id);
@@ -187,6 +300,12 @@ export const ambitosDe = fila => {
   return AREA_POR_NOMBRE[area] ? [AREA_POR_NOMBRE[area]] : [];
 };
 
+/**
+ * Agrupa las filas del JSON de entrada por su `numero_registro` normalizado.
+ *
+ * @param {Array<Record<string, unknown>>} data - Filas del JSON.
+ * @returns {Map<string|null, Array<Record<string, unknown>>>} Mapa de número de registro a lista de filas.
+ */
 export const groupByRegistration = data => {
   const groups = new Map();
 
@@ -203,9 +322,22 @@ export const groupByRegistration = data => {
   return groups;
 };
 
+/**
+ * Selecciona la primera fila dentro de un grupo que disponga de un ámbito global aprobado.
+ *
+ * @param {Array<Record<string, unknown>>} rows - Filas pertenecientes al mismo registro.
+ * @returns {Record<string, unknown>|undefined} Primera fila mapeable o `undefined`.
+ */
 export const chooseArea = rows =>
   rows.find(row => mapIntoGlobal(row).ambito !== null);
 
+/**
+ * Selecciona una única fila representativa por cada `numero_registro` válido,
+ * priorizando aquella con un ámbito aprobado y recurriendo a la primera fila en caso contrario.
+ *
+ * @param {Array<Record<string, unknown>>} data - Filas del JSON.
+ * @returns {Map<string, Record<string, unknown>>} Mapa de `numero_registro` a fila seleccionada.
+ */
 const selectRowsByRegistration = data => {
   const selected = new Map();
 
@@ -222,17 +354,34 @@ const selectRowsByRegistration = data => {
   return selected;
 };
 
+/**
+ * Correspondencia entre siglas de isla canaria y su código provincial INE (`35` o `38`).
+ * @type {Readonly<Record<string, string>>}
+ */
 const PROVINCIA_POR_ISLA = Object.freeze({
   GC: '35', LZ: '35', FT: '35',
   TF: '38', LP: '38', LG: '38', EH: '38',
 });
 
+/**
+ * Normaliza el nombre de un municipio eliminando tildes y cualquier carácter no alfanumérico
+ * para emparejar nombres y alias de forma robusta.
+ *
+ * @param {unknown} valor - Nombre o alias del municipio.
+ * @returns {string} Clave en mayúsculas sin espacios ni signos.
+ */
 const normalizarMunicipio = valor => String(valor ?? '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
   .toUpperCase()
   .replace(/[^A-Z0-9]/g, '');
 
+/**
+ * Parsea una línea CSV respetando campos entrecomillados y comillas dobles escapadas (`""`).
+ *
+ * @param {string} linea - Línea individual de texto CSV.
+ * @returns {string[]} Lista de valores de columna extraídos.
+ */
 function parsearLineaCsv(linea) {
   const columnas = [];
   let campo = '';
@@ -250,7 +399,16 @@ function parsearLineaCsv(linea) {
   return columnas;
 }
 
+/**
+ * Carga la tabla de referencia de municipios canarios (`municipios_can.csv`) y construye
+ * índices de búsqueda por código INE y por nombre/alias normalizado.
+ * Si un alias colisiona entre dos códigos distintos, se marca como `null` para evitar falsos positivos.
+ *
+ * @param {string} [ruta] - Ruta al archivo CSV de municipios.
+ * @returns {{ porNombre: Map<string, object|null>, porCodigo: Map<string, object> }} Índices de consulta.
+ */
 function cargarIndiceMunicipios(ruta = path.join(path.dirname(fileURLToPath(import.meta.url)), 'municipios_can.csv')) {
+  // Elimina el BOM UTF-8 (`\uFEFF`) si está presente y divide por saltos de línea CRLF/LF.
   const lineas = fs.readFileSync(ruta, 'utf8').replace(/^\uFEFF/, '').split(/\r?\n/);
   const cabeceras = parsearLineaCsv(lineas.shift() ?? '').map(c => c.trim());
   const indice = nombre => cabeceras.indexOf(nombre);
@@ -262,6 +420,7 @@ function cargarIndiceMunicipios(ruta = path.join(path.dirname(fileURLToPath(impo
     const codigo = (columnas[indice('codigo_ine')] ?? '').trim();
     const nombre = (columnas[indice('nombre')] ?? '').trim();
     const provincia = (columnas[indice('provincia_codigo')] ?? '').trim();
+    // Valida código INE de 5 dígitos, nombre, provincia canaria y coherencia de prefijo.
     if (!/^\d{5}$/.test(codigo) || !nombre || !PROVINCIAS_CANARIAS[provincia] || codigo.slice(0, 2) !== provincia) continue;
     const entrada = { codigo, nombre, provincia };
     porCodigo.set(codigo, entrada);
@@ -276,12 +435,28 @@ function cargarIndiceMunicipios(ruta = path.join(path.dirname(fileURLToPath(impo
   return { porNombre, porCodigo };
 }
 
+/**
+ * Valida, repara y normaliza los datos de municipio y provincia de una fila.
+ * - Intenta recuperar provincias desconocidas (`99`, `_u`, `Desconocida`) a partir del prefijo del código municipal.
+ * - Rechaza códigos o nombres faltantes o inválidos.
+ * - Si existe `indiceMunicipios`, normaliza código, nombre y provincia contra el catálogo oficial INE
+ *   y avisa si la isla declarada contradice la provincia del municipio.
+ *
+ * @param {Record<string, unknown>} fila - Fila de origen.
+ * @param {number} numeroFila - Número de fila (base 1).
+ * @param {object} informe - Informe de extracción donde registrar rechazos y avisos.
+ * @param {Array<object>} reparados - Lista acumuladora de reparaciones de la fila.
+ * @param {string} id - Número de registro de la entidad.
+ * @param {{ porNombre: Map<string, object|null>, porCodigo: Map<string, object> }|null} [indiceMunicipios=null] - Índice de municipios de referencia.
+ * @returns {{ codigo: string, nombre: string, en_provincia: { codigo: string, nombre: string } }|null} Objeto localidad o `null` si se rechaza.
+ */
 function municipioYProvincia(fila, numeroFila, informe, reparados, id, indiceMunicipios = null) {
   let codigoLocalidad = texto(fila.direccion_municipio_id);
   const nombreLocalidad = texto(fila.direccion_municipio_nombre);
   let codigoProvincia = texto(fila.direccion_provincia_id);
   let nombreProvincia = texto(fila.direccion_provincia_nombre);
 
+  // Detecta si la provincia es el código comodín `99`, el marcador `_u` o "Desconocida".
   const provinciaNoFiable = !codigoProvincia || codigoProvincia === '99' ||
     /^(_u|desconocida)$/i.test(String(nombreProvincia ?? '').trim());
   if ((provinciaNoFiable || !nombreProvincia) && codigoLocalidad) {
@@ -318,6 +493,7 @@ function municipioYProvincia(fila, numeroFila, informe, reparados, id, indiceMun
     });
     return null;
   }
+  // Comprueba formato estricto INE (5 dígitos municipio, 2 dígitos provincia) y descarta comodines.
   if (!/^\d{5}$/.test(codigoLocalidad) || !/^\d{2}$/.test(codigoProvincia) ||
     codigoLocalidad === '99999' || codigoProvincia === '99' ||
     /^desconocida$/i.test(nombreLocalidad) || /^desconocida$/i.test(nombreProvincia)) {
@@ -382,6 +558,17 @@ function municipioYProvincia(fila, numeroFila, informe, reparados, id, indiceMun
   };
 }
 
+/**
+ * Registra en el informe un duplicado detectado (idéntico o con conflicto de datos)
+ * respecto a la primera aparición del mismo `numero_registro`.
+ *
+ * @param {Record<string, unknown>} fila - Fila duplicada actual.
+ * @param {number} numeroFila - Número de fila actual (base 1).
+ * @param {string} id - Número de registro compartido.
+ * @param {{ fila: number, firma: string, datos: Record<string, unknown> }} primero - Primera fila vista para el registro.
+ * @param {object} informe - Informe de extracción.
+ * @param {{ fila: number, firma: string, datos: Record<string, unknown> }} [conservada=primero] - Fila seleccionada que finalmente se conserva.
+ */
 function registrarDuplicado(
   fila,
   numeroFila,
@@ -411,8 +598,17 @@ function registrarDuplicado(
 
 /**
  * Convierte el JSON del registro canario al esquema común.
- * Agrupa por numero_registro, elige una fila con ámbito aprobado y distingue
+ * Agrupa por `numero_registro`, elige una fila con ámbito aprobado y distingue
  * alternativas de actividad de duplicados exactos o conflictos de datos.
+ *
+ * @param {string|Array<Record<string, unknown>>} contenido - Contenido JSON en texto o arreglo ya parseado.
+ * @param {object} [opciones={}] - Opciones de ejecución.
+ * @param {boolean} [opciones.geocodificar=false] - Si `true`, intenta completar CP y coordenadas faltantes.
+ * @param {boolean} [opciones.exigirGeolocalizacion=geocodificar] - Si `true`, activa el geocodificador para exigir coordenadas/CP.
+ * @param {boolean} [opciones.headless=true] - Ejecuta el navegador Selenium en modo headless.
+ * @param {object|null} [opciones.geocodificador=null] - Instancia inyectada de geocodificador (útil para pruebas).
+ * @returns {Promise<{ entidades: Array<object>, informe: object }>} Entidades válidas normalizadas e informe completo.
+ * @throws {Error} Si el JSON tiene sintaxis inválida o no es una lista no vacía.
  */
 export async function extraerCAN(contenido, opciones = {}) {
   let filas;
@@ -490,6 +686,7 @@ export async function extraerCAN(contenido, opciones = {}) {
           }
         : null;
 
+      // Se verifica primero si el registro ya fue visto para clasificar duplicados idénticos vs conflictos.
       let registroVisto = vistos.get(id);
 
       if (!registroVisto) {
@@ -540,6 +737,7 @@ export async function extraerCAN(contenido, opciones = {}) {
         }
       }
 
+      // Solo se procesa y emite una entidad por cada fila elegida como representativa del registro.
       if (selectedRow !== fila) {
         continue;
       }
@@ -641,6 +839,7 @@ export async function extraerCAN(contenido, opciones = {}) {
         ambitosRegistro.length > 1 && `Ámbitos aplicables según reglas: ${ambitosRegistro.join(', ')}`,
       ].filter(Boolean).join('. ') || null;
 
+      // Valida código postal (5 dígitos) y rangos geográficos de latitud/longitud si vienen en origen.
       const cpOrigen = texto(fila.codigo_postal);
       const codigoPostalInicial = cpOrigen && /^\d{5}$/.test(cpOrigen) ? cpOrigen : null;
       const latNum = fila.latitud !== undefined && fila.latitud !== null && fila.latitud !== '' ? Number(fila.latitud) : null;
@@ -662,6 +861,7 @@ export async function extraerCAN(contenido, opciones = {}) {
         en_localidad: localidad,
       };
 
+      // Si falta CP o coordenadas y la geocodificación está habilitada, consulta el servicio externo.
       if (geocodificador && (!entidad.codigo_postal || entidad.latitud === null || entidad.longitud === null)) {
         console.log(`[GEOCODIFICACIÓN] Fila ${numeroFila}/${filas.length}: buscando ${id} — ${nombre}`);
         const geo = await geocodificador.geocodificar(entidad);
@@ -699,6 +899,7 @@ export async function extraerCAN(contenido, opciones = {}) {
         }
       }
 
+      // Comprobación final de todos los criterios obligatorios del esquema común antes de aceptar la entidad.
       const faltantes = [
         !entidad.cod_entidad && ['cod_entidad', 'Falta el código de entidad.'],
         !entidad.nombre && ['nombre', 'Falta el nombre de la entidad.'],
@@ -764,6 +965,7 @@ export async function extraerCAN(contenido, opciones = {}) {
   }
 }
 
+// Punto de entrada CLI: permite ejecutar `node extractor.mjs [--geocodificar] [--exigir-geolocalizacion] [entrada] [destino]`.
 if (process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url) {
   const argumentos = process.argv.slice(2);
   const geocodificar = argumentos.includes('--geocodificar');

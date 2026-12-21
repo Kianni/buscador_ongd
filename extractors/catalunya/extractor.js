@@ -1,4 +1,16 @@
 
+/**
+ * @fileoverview Extractor, normalizador y enriquecedor de entidades (ONGD y asociaciones)
+ * de Cataluña a partir de un archivo XML oficial (o lista de registros ya parseada).
+ *
+ * Responsabilidades principales:
+ * - Limpieza y normalización de textos, direcciones, teléfonos, correos y URLs.
+ * - Resolución de municipios y provincias mediante el CSV oficial del INE/Idescat.
+ * - Geocodificación directa e inversa (Selenium sobre coordenadas-gps.com con respaldo HTTP en CartoCiudad).
+ * - Clasificación automática del ámbito de actuación mediante proveedores de IA.
+ * - Generación del listado de entidades en el esquema común y de un informe detallado de calidad.
+ */
+
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline/promises');
@@ -12,6 +24,13 @@ const chrome = require('selenium-webdriver/chrome');
 // 1. FUNCIONES DE LIMPIEZA Y FORMATEO
 // ==========================================
 
+/**
+ * Normaliza un texto eliminando espacios extremos, signos diacríticos (acentos, diéresis)
+ * y convirtiéndolo a mayúsculas para facilitar comparaciones insensibles a formato.
+ *
+ * @param {*} texto - Valor de entrada a normalizar.
+ * @returns {string|null} Texto normalizado en mayúsculas sin tildes, o `null` si está vacío.
+ */
 function normalizarTexto(texto) {
   if (texto === null || texto === undefined || String(texto).trim() === '') {
     return null;
@@ -19,19 +38,35 @@ function normalizarTexto(texto) {
 
   return String(texto)
     .trim()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFD') // Descompone caracteres acentuados en letra base + marca diacrítica
+    .replace(/[\u0300-\u036f]/g, '') // Elimina las marcas diacríticas Unicode (rango U+0300..U+036F)
     .toUpperCase();
 }
 
+/**
+ * Genera una clave alfanumérica compacta para búsquedas de municipios,
+ * eliminando cualquier carácter que no sea letra A-Z o dígito 0-9.
+ *
+ * @param {*} texto - Nombre de municipio a convertir en clave de búsqueda.
+ * @returns {string|null} Clave alfanumérica en mayúsculas, o `null` si no hay texto válido.
+ */
 function normalizarClaveMunicipio(texto) {
   const normalizado = normalizarTexto(texto);
+  // Conserva únicamente letras ASCII en mayúscula y dígitos para tolerar guiones, apóstrofos o espacios
   return normalizado ? normalizado.replace(/[^A-Z0-9]/g, '') : null;
 }
 
+/**
+ * Limpia un valor escalar colapsando múltiples espacios/saltos de línea en un solo espacio
+ * y recortando los extremos.
+ *
+ * @param {*} valor - Valor a limpiar.
+ * @returns {string|null} Cadena limpia o `null` si el valor es nulo, indefinido o queda vacío.
+ */
 function limpiar(valor) {
   if (valor === null || valor === undefined) return null;
 
+  // Reemplaza cualquier secuencia de espacios en blanco (\s+) por un único espacio
   const t = String(valor).replace(/\s+/g, ' ').trim();
   return t === '' ? null : t;
 }
@@ -40,6 +75,12 @@ function limpiar(valor) {
 // 2. CARGA Y RESOLUCIÓN DEL CSV DE MUNICIPIOS
 // ==========================================
 
+/**
+ * Tabla de correspondencia entre los dos primeros dígitos del código postal (prefijo)
+ * y el código/nombre oficial de las cuatro provincias catalanas.
+ *
+ * @type {Record<string, {p_codigo: string, p_nombre: string}>}
+ */
 const TABLA_PROVINCIAS_CP = {
   '08': { p_codigo: '08', p_nombre: 'Barcelona' },
   '17': { p_codigo: '17', p_nombre: 'Girona' },
@@ -47,16 +88,25 @@ const TABLA_PROVINCIAS_CP = {
   '43': { p_codigo: '43', p_nombre: 'Tarragona' }
 };
 
+/**
+ * Parsea el contenido de un archivo CSV respetando campos entrecomillados,
+ * comillas escapadas (`""`) y saltos de línea `\n` o `\r\n`.
+ *
+ * @param {string} contenido - Texto completo del archivo CSV.
+ * @returns {string[][]} Matriz de filas y columnas (excluyendo filas completamente vacías).
+ */
 function parsearCSV(contenido) {
   const filas = [];
   let fila = [];
   let campo = '';
   let dentroComillas = false;
 
+  // Recorrido carácter a carácter como máquina de estados para manejar comillas y separadores
   for (let i = 0; i < contenido.length; i++) {
     const caracter = contenido[i];
 
     if (caracter === '"') {
+      // Comilla doble escapada dentro de un campo entrecomillado ("")
       if (dentroComillas && contenido[i + 1] === '"') {
         campo += '"';
         i++;
@@ -64,12 +114,14 @@ function parsearCSV(contenido) {
         dentroComillas = !dentroComillas;
       }
     } else if (caracter === ',' && !dentroComillas) {
+      // Fin de columna fuera de comillas
       fila.push(campo);
       campo = '';
     } else if (
       (caracter === '\n' || caracter === '\r') &&
       !dentroComillas
     ) {
+      // Soporta terminadores Windows (\r\n) avanzando el índice si corresponde
       if (caracter === '\r' && contenido[i + 1] === '\n') {
         i++;
       }
@@ -87,6 +139,7 @@ function parsearCSV(contenido) {
     }
   }
 
+  // Agrega la última fila si el archivo no termina con salto de línea
   if (campo.length > 0 || fila.length > 0) {
     fila.push(campo);
 
@@ -98,10 +151,21 @@ function parsearCSV(contenido) {
   return filas;
 }
 
+/**
+ * Carga el diccionario de municipios catalanes desde un archivo CSV y lo indexa
+ * por clave normalizada tanto del nombre en XML como del nombre oficial.
+ *
+ * @param {string} rutaCSV - Ruta absoluta o relativa al archivo CSV de municipios.
+ * @param {boolean} [silencioso=false] - Si es `true`, omite los mensajes informativos por consola.
+ * @returns {Map<string, {l_nombre: string, l_codigo: string, p_codigo: string|null, p_nombre: string|null}>}
+ * Mapa indexado por clave normalizada de municipio.
+ * @throws {Error} Si el archivo no existe, carece de filas suficientes o le falta alguna columna obligatoria.
+ */
 function cargarDiccionarioDesdeCSV(rutaCSV, silencioso = false) {
   const diccionario = new Map();
 
   try {
+    // Elimina posible BOM UTF-8 (\uFEFF) al inicio del archivo
     const csvData = fs.readFileSync(rutaCSV, 'utf8').replace(/^\uFEFF/, '');
     const filas = parsearCSV(csvData);
 
@@ -145,6 +209,7 @@ function cargarDiccionarioDesdeCSV(rutaCSV, silencioso = false) {
         p_nombre: provinciaNombre || null
       };
 
+      // Indexa ambas variantes (nombre tal como aparece en el XML y nombre oficial INE)
       const claves = [
         normalizarClaveMunicipio(municipioXML),
         normalizarClaveMunicipio(nombreOficial)
@@ -169,6 +234,16 @@ function cargarDiccionarioDesdeCSV(rutaCSV, silencioso = false) {
   return diccionario;
 }
 
+/**
+ * Resuelve los códigos y nombres oficiales de localidad y provincia a partir del municipio
+ * y, como respaldo para la provincia, del prefijo del código postal.
+ *
+ * @param {string|null} municipi - Nombre del municipio en origen.
+ * @param {string|number|null} codiPostal - Código postal de la entidad.
+ * @param {Map<string, {l_nombre: string, l_codigo: string, p_codigo: string|null, p_nombre: string|null}>} diccionarioMunicipios - Diccionario cargado desde el CSV.
+ * @returns {{localidad_codigo: string|null, localidad_nombre: string|null, provincia_codigo: string|null, provincia_nombre: string|null}}
+ * Objeto con los datos de localización resueltos.
+ */
 function resolverMunicipioProvincia(municipi, codiPostal, diccionarioMunicipios) {
   const resultado = {
     localidad_codigo: null,
@@ -190,6 +265,7 @@ function resolverMunicipioProvincia(municipi, codiPostal, diccionarioMunicipios)
     return resultado;
   }
 
+  // Respaldo: si el municipio no coincide, deduce al menos la provincia por los 2 primeros dígitos del CP
   if (codiPostal && /^\d{5}$/.test(String(codiPostal))) {
     const prefijo = String(codiPostal).substring(0, 2);
 
@@ -202,16 +278,21 @@ function resolverMunicipioProvincia(municipi, codiPostal, diccionarioMunicipios)
   return resultado;
 }
 
-// Municipios con artículo:
-// "Hospitalet de Llobregat, l'" -> "l'Hospitalet de Llobregat"
-// "Masnou, el" -> "el Masnou"
-
+/**
+ * Genera posibles variantes de un nombre de municipio con artículo antepuesto o pospuesto
+ * (por ejemplo, `"Hospitalet de Llobregat, l'"` -> `"l'Hospitalet de Llobregat"`, `"Masnou (el)"` -> `"el Masnou"`,
+ * o sin artículo inicial) para maximizar la tasa de coincidencia con el diccionario oficial.
+ *
+ * @param {string|null} texto - Nombre del municipio en origen.
+ * @returns {string[]} Lista única de variantes candidatas (incluyendo el texto original limpio).
+ */
 function variantesMunicipio(texto) {
   const t = limpiar(texto);
   if (!t) return [];
 
   const salida = new Set([t]);
 
+  // Caso 1: artículo entre paréntesis al final, p. ej. "Masnou (el)" o "Hospitalet (l')"
   const parentesis = /^(.*?)\s*\(\s*(l'|el|la|els|les|los|las)\s*\)$/i.exec(t);
 
   if (parentesis) {
@@ -223,6 +304,7 @@ function variantesMunicipio(texto) {
     );
   }
 
+  // Caso 2: artículo separado por coma o espacio al final, p. ej. "Hospitalet de Llobregat, l'"
   const final = /^(.*?)[\s,]+(l'|el|la|els|les|los|las)$/i.exec(t);
 
   if (final) {
@@ -233,6 +315,7 @@ function variantesMunicipio(texto) {
     );
   }
 
+  // Caso 3: artículo al inicio, añadiendo también la forma sin artículo
   const inicial = /^(l'|el |la |els |les |los |las )(.*)$/i.exec(t);
 
   if (inicial) {
@@ -246,12 +329,27 @@ function variantesMunicipio(texto) {
 // 3. GEOCODIFICACIÓN CON SELENIUM
 // ==========================================
 
+/** URL del servicio web utilizado por Selenium para geocodificación directa e inversa. */
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
+/** Endpoint de geocodificación directa de la API REST de CartoCiudad (IGN). */
 const URL_CARTOCIUDAD_FIND = 'https://www.cartociudad.es/geocoder/api/geocoder/find';
+/** Endpoint de geocodificación inversa de la API REST de CartoCiudad (IGN). */
 const URL_CARTOCIUDAD_REVERSE = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
 
+/**
+ * Consulta las coordenadas geográficas mediante la API HTTP de CartoCiudad,
+ * probando progresivamente desde la dirección completa hasta solo municipio y provincia.
+ *
+ * @param {string|null} direccion - Dirección postal normalizada.
+ * @param {string|null} codigoPostal - Código postal de 5 dígitos.
+ * @param {string|null} municipio - Nombre oficial del municipio.
+ * @param {string|null} provincia - Nombre oficial de la provincia.
+ * @returns {Promise<{latitud: number, longitud: number, fuente: 'cartociudad'}|null>}
+ * Coordenadas válidas dentro de España o `null` si no hubo resultado.
+ */
 async function obtenerCoordenadasCartoCiudad(direccion, codigoPostal, municipio, provincia) {
   const direccionSimple = String(direccion ?? '').split(',')[0].trim();
+  // Orden de especificidad decreciente para maximizar aciertos si falla el portal o el CP
   const consultas = [...new Set([
     [direccion, codigoPostal, municipio, provincia, 'España'].filter(Boolean).join(', '),
     [direccionSimple, municipio, provincia, 'España'].filter(Boolean).join(', '),
@@ -267,6 +365,7 @@ async function obtenerCoordenadasCartoCiudad(direccion, codigoPostal, municipio,
       const datos = await res.json();
       let latitud = Number(datos?.lat);
       let longitud = Number(datos?.lng);
+      // Si la respuesta no trae lat/lng directos, intenta extraerlos de la geometría WKT: POINT(lon lat)
       if ((!Number.isFinite(latitud) || !Number.isFinite(longitud)) && typeof datos?.geom === 'string') {
         const m = /POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)/i.exec(datos.geom);
         if (m) {
@@ -284,6 +383,15 @@ async function obtenerCoordenadasCartoCiudad(direccion, codigoPostal, municipio,
   return null;
 }
 
+/**
+ * Obtiene el código postal a partir de unas coordenadas usando geocodificación inversa
+ * en CartoCiudad y verifica que pertenezca a la provincia esperada.
+ *
+ * @param {number} latitud - Latitud en grados decimales.
+ * @param {number} longitud - Longitud en grados decimales.
+ * @param {string|number} codigoProvincia - Código de provincia de 2 dígitos esperado.
+ * @returns {Promise<string|null>} Código postal de 5 dígitos validado, o `null` si no coincide o falla.
+ */
 async function obtenerCodigoPostalCartoCiudad(latitud, longitud, codigoProvincia) {
   try {
     const res = await fetch(
@@ -300,6 +408,14 @@ async function obtenerCodigoPostalCartoCiudad(latitud, longitud, codigoProvincia
   }
 }
 
+/**
+ * Comprueba que un par de coordenadas sea numérico finito y se encuentre dentro
+ * del rectángulo geográfico aproximado de España (incluyendo Canarias y Baleares).
+ *
+ * @param {number} lat - Latitud a validar.
+ * @param {number} lon - Longitud a validar.
+ * @returns {boolean} `true` si las coordenadas son válidas y caen dentro de España.
+ */
 function coordenadasValidas(lat, lon) {
   return (
     Number.isFinite(lat) &&
@@ -309,10 +425,18 @@ function coordenadasValidas(lat, lon) {
   );
 }
 
+/**
+ * Elimina indicaciones de planta, piso, puerta o local al final de una dirección
+ * para evitar que los geocodificadores fallen al buscar la vía y el portal.
+ *
+ * @param {string|null} direccion - Dirección postal original.
+ * @returns {string} Dirección simplificada lista para consulta geográfica.
+ */
 function simplificarDireccionParaBusqueda(direccion) {
   const texto = limpiar(String(direccion ?? '')) || '';
 
   return texto
+    // Suprime sufijos de planta/piso/local al final de la cadena (en catalán o castellano)
     .replace(
       /\s+(?:baixos?|bajos?|entresuelo|ático|àtic|atic|pis|bajo|baix|atico|local|principal|piso)(?:\s+[\wªº.-]+)*$/i,
       ''
@@ -320,6 +444,14 @@ function simplificarDireccionParaBusqueda(direccion) {
     .replace(/[,\s]+$/, '');
 }
 
+/**
+ * Garantiza que el navegador Selenium tenga cargada la página `coordenadas-gps.com`,
+ * haya aceptado el banner de cookies si aparece, haya inicializado el mapa (`gl_map`)
+ * y haya silenciado `window.alert` para evitar bloqueos ante direcciones sin resultados.
+ *
+ * @param {import('selenium-webdriver').WebDriver} driver - Instancia activa de Selenium WebDriver.
+ * @returns {Promise<void>}
+ */
 async function asegurarPaginaCoordenadasLista(driver) {
   let urlActual = '';
   try {
@@ -366,6 +498,7 @@ async function asegurarPaginaCoordenadasLista(driver) {
   await driver.wait(
     async () => driver.executeScript(() => {
       if (typeof window.gl_map === 'object' && window.gl_map !== null) return true;
+      // Fuerza la inicialización si el script del sitio aún no la disparó por scroll
       if (typeof window.initializeMap === 'function' && !window.mapLoaded) {
         try {
           window.appeared = 1;
@@ -387,6 +520,17 @@ async function asegurarPaginaCoordenadasLista(driver) {
   });
 }
 
+/**
+ * Busca las coordenadas de una dirección usando Selenium sobre `coordenadas-gps.com`.
+ *
+ * @param {import('selenium-webdriver').WebDriver} driver - Instancia activa de Selenium WebDriver.
+ * @param {string|null} direccion - Dirección postal de la entidad.
+ * @param {string|null} codigoPostal - Código postal de la entidad.
+ * @param {string|null} municipio - Municipio de la entidad.
+ * @param {string|null} provincia - Provincia de la entidad.
+ * @returns {Promise<{latitud: number, longitud: number}|null>} Coordenadas obtenidas o `null` si no se encuentran.
+ * @throws {Error} Propaga errores fatales de sesión desconectada de WebDriver para activar el respaldo.
+ */
 async function obtenerCoordenadas(
   driver,
   direccion,
@@ -433,6 +577,7 @@ async function obtenerCoordenadas(
       }
     }, consulta);
 
+    // Localiza el botón de envío por texto insensible a mayúsculas (botón o input[type=submit])
     const boton = await driver.wait(
       until.elementLocated(By.xpath("//button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]|//input[@type='submit' and contains(translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]")),
       15000
@@ -469,6 +614,7 @@ async function obtenerCoordenadas(
     return { latitud: lat, longitud: lon };
 
   } catch (error) {
+    // Si la sesión de Chrome cayó, relanza el error para que el llamador cierre el driver y pase a CartoCiudad
     if (/invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
       throw error;
     }
@@ -480,6 +626,13 @@ async function obtenerCoordenadas(
   }
 }
 
+/**
+ * Crea e inicializa una instancia de Google Chrome controlada por Selenium WebDriver
+ * con la geolocalización del navegador deshabilitada para evitar popups de permiso.
+ *
+ * @param {boolean} [headless=true] - Indica si el navegador se ejecuta en modo sin interfaz gráfica.
+ * @returns {Promise<import('selenium-webdriver').WebDriver>} Driver de Chrome listo para usar.
+ */
 async function crearNavegadorSelenium(headless = true) {
   const opciones = new chrome.Options();
   opciones.addArguments(...(headless ? ['--headless=new'] : []), '--disable-dev-shm-usage', '--no-sandbox', '--log-level=3', '--deny-permission-prompts');
@@ -490,6 +643,16 @@ async function crearNavegadorSelenium(headless = true) {
   return new Builder().forBrowser('chrome').setChromeOptions(opciones).build();
 }
 
+/**
+ * Completa `latitud` y `longitud` de las entidades pendientes intentando primero con Selenium
+ * y recurriendo a la API HTTP de CartoCiudad como respaldo si Selenium falla o no devuelve resultado.
+ * Registra cada reparación o aviso en `informe`.
+ *
+ * @param {Array<Object>} entidades - Entidades que carecen de latitud o longitud.
+ * @param {Object} informe - Objeto acumulador de resumen, reparaciones y avisos.
+ * @param {boolean} [headless=true] - Modo sin interfaz gráfica para el navegador Selenium.
+ * @returns {Promise<void>}
+ */
 async function completarCoordenadas(entidades, informe, headless = true) {
   let obtenidas = 0;
   let noObtenidas = 0;
@@ -519,6 +682,7 @@ async function completarCoordenadas(entidades, informe, headless = true) {
             entidad.en_localidad?.nombre,
             entidad.en_localidad?.en_provincia?.nombre
           );
+          // Si Selenium devuelve null, se desactiva para el resto del lote y se cede al respaldo HTTP
           if (!resultado) {
             seleniumDisponible = false;
             try { await driver.quit(); } catch {}
@@ -597,6 +761,16 @@ async function completarCoordenadas(entidades, informe, headless = true) {
   ).size;
 }
 
+/**
+ * Realiza geocodificación inversa en `coordenadas-gps.com` mediante Selenium para extraer
+ * un código postal de 5 dígitos cuyo prefijo coincida con `codigoProvincia`.
+ *
+ * @param {import('selenium-webdriver').WebDriver} driver - Instancia activa de Selenium WebDriver.
+ * @param {number} latitud - Latitud en grados decimales.
+ * @param {number} longitud - Longitud en grados decimales.
+ * @param {string|number} codigoProvincia - Código de provincia de 2 dígitos esperado.
+ * @returns {Promise<string|null>} Código postal compatible con la provincia o `null` si no se halla.
+ */
 async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProvincia) {
   await asegurarPaginaCoordenadasLista(driver);
   await driver.executeScript((lat, lon) => {
@@ -611,6 +785,7 @@ async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProv
     if (campoLon) campoLon.value = String(lon);
   }, latitud, longitud);
 
+  // Botón específico de geocodificación inversa (lat/lon -> dirección) en coordenadas-gps.com
   const boton = await driver.wait(
     until.elementLocated(By.css('button[onclick="codeLatLng(1)"]')),
     10000
@@ -636,10 +811,20 @@ async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProv
     ].join(' ')
   );
   const provincia = String(codigoProvincia ?? '');
+  // Extrae todos los números de 5 dígitos (\b\d{5}\b) y devuelve el primero acorde con la provincia
   return [...new Set(texto.match(/\b\d{5}\b/g) ?? [])]
     .find(cp => cp.slice(0, 2) === provincia) ?? null;
 }
 
+/**
+ * Intenta recuperar el código postal de entidades que ya disponen de coordenadas válidas
+ * pero tienen un CP ausente o incompatible con su provincia, usando Selenium y CartoCiudad.
+ *
+ * @param {Array<Object>} entidades - Lista completa de entidades extraídas.
+ * @param {Object} informe - Objeto acumulador de resumen, reparaciones y avisos.
+ * @param {boolean} [headless=true] - Modo sin interfaz gráfica para Selenium.
+ * @returns {Promise<void>}
+ */
 async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, headless = true) {
   const pendientes = entidades.filter(entidad =>
     (!/^\d{5}$/.test(String(entidad.codigo_postal ?? '')) ||
@@ -724,17 +909,28 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
 // 3B. CLASIFICACIÓN DE ÁMBITO CON IA
 // ==========================================
 
+/** Endpoint público sin clave usado como último respaldo para clasificación con IA. */
 const URL_IA_POLLINATIONS = 'https://text.pollinations.ai/openai';
+/** Ruta al archivo `.env` en la raíz del repositorio para leer claves de API locales. */
 const RUTA_ENV = path.join(__dirname, '..', '..', '.env');
 
+/**
+ * Obtiene el valor de una variable de configuración primero desde `process.env`
+ * y, si no está definida, leyendo el archivo `.env` de la raíz del proyecto.
+ *
+ * @param {string} nombre - Nombre de la variable (p. ej. `GEMINI_API_KEY`).
+ * @returns {string} Valor de la variable o cadena vacía si no se encuentra.
+ */
 function leerVariableConfig(nombre) {
   const deEnv = (process.env[nombre] ?? '').trim();
   if (deEnv) return deEnv;
   try {
     if (!fs.existsSync(RUTA_ENV)) return '';
     for (const linea of fs.readFileSync(RUTA_ENV, 'utf8').split(/\r?\n/)) {
+      // Captura pares CLAVE=VALOR ignorando espacios alrededor del signo igual
       const m = /^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(linea);
       if (m && !linea.trim().startsWith('#') && m[1] === nombre) {
+        // Elimina comillas simples o dobles envolventes si las hubiera
         return m[2].replace(/^(['"])(.*)\1$/, '$2').trim();
       }
     }
@@ -742,6 +938,12 @@ function leerVariableConfig(nombre) {
   return '';
 }
 
+/**
+ * Determina el nombre legible del proveedor de IA activo según las claves configuradas,
+ * siguiendo el orden de prioridad: Gemini > Groq > OpenAI > Pollinations.ai.
+ *
+ * @returns {'Gemini'|'Groq'|'OpenAI'|'Pollinations.ai'} Nombre del proveedor seleccionado.
+ */
 function proveedorIAConfigurado() {
   if (leerVariableConfig('GEMINI_API_KEY')) return 'Gemini';
   if (leerVariableConfig('GROQ_API_KEY')) return 'Groq';
@@ -749,6 +951,11 @@ function proveedorIAConfigurado() {
   return 'Pollinations.ai';
 }
 
+/**
+ * Catálogo cerrado de ámbitos de actuación permitidos por el esquema común.
+ *
+ * @type {string[]}
+ */
 const AMBITOS_VALIDOS = [
   'MAYORES',
   'DISCAPACIDAD',
@@ -763,8 +970,17 @@ const AMBITOS_VALIDOS = [
   'VOLUNTARIADO_Y_PARTICIPACION_COMUNITARIA',
   'CULTURA_Y_DESARROLLO_COMUNITARIO'
 ];
+/** Conjunto para validación en tiempo O(1) de los ámbitos devueltos por la IA o el origen. */
 const SET_AMBITOS_VALIDOS = new Set(AMBITOS_VALIDOS);
 
+/**
+ * Extrae y parsea el primer array JSON presente en la respuesta textual de un modelo de IA,
+ * limpiando posibles bloques Markdown (` ```json ... ``` `).
+ *
+ * @param {string|null|undefined} texto - Respuesta en bruto del proveedor de IA.
+ * @returns {Array<Object>} Array JSON parseado.
+ * @throws {Error} Si la respuesta no contiene corchetes de array JSON o el JSON es inválido.
+ */
 function extraerJsonArray(texto) {
   const limpio = String(texto ?? '')
     .replace(/```json\s*/gi, '')
@@ -778,6 +994,14 @@ function extraerJsonArray(texto) {
   return JSON.parse(limpio.slice(inicio, fin + 1));
 }
 
+/**
+ * Envía un prompt de clasificación al proveedor de IA configurado (Gemini con esquema JSON estricto,
+ * o API compatible con OpenAI para Groq/OpenAI/Pollinations).
+ *
+ * @param {string} prompt - Instrucciones y lote de entidades serializadas.
+ * @returns {Promise<{proveedor: string, contenido: string|undefined}>} Respuesta textual del modelo.
+ * @throws {Error} Si la petición HTTP falla o excede el tiempo límite de 45 segundos.
+ */
 async function llamarProveedorIA(prompt) {
   const geminiKey = leerVariableConfig('GEMINI_API_KEY');
   if (geminiKey) {
@@ -822,6 +1046,7 @@ async function llamarProveedorIA(prompt) {
     };
   }
 
+  // Selección en cascada para proveedores compatibles con el formato Chat Completions de OpenAI
   const groqKey = leerVariableConfig('GROQ_API_KEY');
   const openaiKey = leerVariableConfig('OPENAI_API_KEY');
   const endpoint = groqKey
@@ -856,6 +1081,16 @@ async function llamarProveedorIA(prompt) {
   };
 }
 
+/**
+ * Clasifica un lote de entidades asignando a cada una un ámbito válido de `AMBITOS_VALIDOS`
+ * mediante IA, con hasta 3 reintentos y espera progresiva ante errores transitorios.
+ *
+ * @param {Array<{id: string, nombre: string, actividad?: string}>} lote - Lote de entidades a clasificar.
+ * @param {Object} [opciones={}] - Opciones de clasificación.
+ * @param {string} [opciones.region] - Si es `'Canarias'`, adapta el prompt para usar también contexto de actividad.
+ * @returns {Promise<Map<string, string|null>>} Mapa `cod_entidad -> ambito` (o `null` si el valor no es válido).
+ * @throws {Error} Si todos los reintentos fallan o ocurre un error HTTP no recuperable (400, 401, 403, 404, 429).
+ */
 async function clasificarAmbitosLote(lote, opciones = {}) {
   const paraCanarias = opciones.region === 'Canarias';
   const prompt = [
@@ -889,6 +1124,7 @@ async function clasificarAmbitosLote(lote, opciones = {}) {
     } catch (error) {
       ultimoError = error;
       console.error(`[IA ÁMBITO] Intento ${intento}/3 fallido: ${error.message}`);
+      // No reintenta errores definitivos de petición/autenticación/cuota
       if (/HTTP (?:400|401|403|404|429)\b/i.test(error.message)) break;
       if (intento < 3) {
         await new Promise(r => setTimeout(r, 1500 * intento));
@@ -899,6 +1135,14 @@ async function clasificarAmbitosLote(lote, opciones = {}) {
   throw ultimoError;
 }
 
+/**
+ * Completa el campo `ambito` de las entidades pendientes procesándolas en lotes de 25
+ * mediante IA y registrando las reparaciones o avisos resultantes en `informe`.
+ *
+ * @param {Array<Object>} entidades - Entidades cuyo `ambito` aún es `null`.
+ * @param {Object} informe - Objeto acumulador de resumen, reparaciones y avisos.
+ * @returns {Promise<void>}
+ */
 async function completarAmbitos(entidades, informe) {
   if (entidades.length === 0) {
     informe.resumen.ambitos_obtenidos = 0;
@@ -979,14 +1223,33 @@ async function completarAmbitos(entidades, informe) {
 // 4. EXTRACCIÓN AL FORMATO COMÚN
 // ==========================================
 
+/** Prefijo identificador de fuente asignado a todas las entidades de Cataluña (`CAT:<id>`). */
 const PREFIJO_FUENTE = 'CAT';
 
+/** Ruta al diccionario CSV oficial de municipios de Cataluña. */
 const RUTA_CSV_MUNICIPIOS = path.join(
   __dirname,
   'municipios_catalunya.csv'
 );
 
+/**
+ * Función principal del extractor de Cataluña.
+ * Parsea el XML de entrada (o recibe un array de registros ya parseado), valida y normaliza
+ * cada entidad al formato común, enriquece coordenadas/CP (Selenium + CartoCiudad) y ámbito (IA),
+ * filtra las entidades que sigan incompletas y genera el informe de calidad.
+ *
+ * @param {string|Array<Object>} entrada - Contenido XML en texto o lista de objetos `<entitat>`.
+ * @param {Object} [opciones={}] - Opciones de ejecución.
+ * @param {Map<string, Object>} [opciones.diccionario] - Diccionario de municipios pre-cargado (útil en tests).
+ * @param {boolean} [opciones.geocodificar=true] - Si es `false`, omite la fase de geocodificación.
+ * @param {boolean} [opciones.headless=true] - Ejecuta Chrome en modo headless durante la geocodificación.
+ * @param {Function} [opciones.clasificarAmbitos] - Función inyectable para clasificar ámbitos (útil en tests).
+ * @param {boolean} [opciones.clasificarAmbito=true] - Si es `false`, omite la clasificación de ámbito con IA.
+ * @returns {Promise<{entidades: Array<Object>, informe: Object}>} Entidades válidas y su informe de extracción.
+ * @throws {Error} Si la entrada está vacía o no contiene etiquetas `<entitat>` dentro de `<registre_ongd>`.
+ */
 async function extraerCAT(entrada, opciones = {}) {
+  // Importación dinámica de utilidades ESM compartidas en `lib/`
   const libUrl = nombre =>
     pathToFileURL(
       path.join(__dirname, '..', '..', 'lib', nombre)
@@ -1023,6 +1286,7 @@ async function extraerCAT(entrada, opciones = {}) {
       throw new Error('El archivo XML está vacío.');
     }
 
+    // `parseTagValue: false` evita conversiones automáticas (p. ej. perder ceros a la izquierda en CP)
     const parsed = new XMLParser({
       ignoreAttributes: false,
       parseTagValue: false,
@@ -1066,6 +1330,7 @@ async function extraerCAT(entrada, opciones = {}) {
   };
 
   const entidades = [];
+  // Mapa `id -> { firma, fila }` para detectar registros duplicados idénticos o en conflicto
   const vistos = new Map();
 
   lista.forEach((item, indice) => {
@@ -1075,6 +1340,7 @@ async function extraerCAT(entrada, opciones = {}) {
     const reparados = [];
     const avisos = [];
 
+    /** Registra una reparación automática aplicada sobre un campo del registro actual. */
     const reparar = (
       campo,
       antes,
@@ -1091,6 +1357,7 @@ async function extraerCAT(entrada, opciones = {}) {
       motivo
     });
 
+    /** Registra un aviso no bloqueante sobre el registro actual. */
     const avisar = (
       campo,
       mensaje,
@@ -1103,6 +1370,7 @@ async function extraerCAT(entrada, opciones = {}) {
       mensaje
     });
 
+    /** Descarta el registro actual y añade el motivo al listado de rechazados del informe. */
     const rechazar = (
       campo,
       motivo,
@@ -1122,6 +1390,7 @@ async function extraerCAT(entrada, opciones = {}) {
       );
     }
 
+    // Detecta separadores de miles con punto (p. ej. "1.234") y los elimina
     if (/^\d{1,3}(?:\.\d{3})+$/.test(id)) {
       const limpio = id.replace(/\./g, '');
 
@@ -1183,7 +1452,7 @@ async function extraerCAT(entrada, opciones = {}) {
       );
     }
 
-    // Código postal.
+    // Código postal: repara espacios internos ("08 001") o ceros iniciales perdidos ("8001" -> "08001").
     let cp = limpiar(item.codi_postal);
 
     if (cp && /^\d{2}\s?\d{3}$|^\d{4}$/.test(cp)) {
@@ -1211,7 +1480,7 @@ async function extraerCAT(entrada, opciones = {}) {
       );
     }
 
-    // Municipio y provincia.
+    // Municipio y provincia: busca en el diccionario oficial probando variantes de artículo.
     const municipioOrigen = limpiar(item.municipi);
     let info = null;
 
@@ -1234,6 +1503,7 @@ async function extraerCAT(entrada, opciones = {}) {
       );
     }
 
+    // Si el CP no tiene 5 dígitos o su prefijo no corresponde con la provincia del municipio, se anula para recuperarlo por coordenadas
     if (cp && (!/^\d{5}$/.test(cp) || !TABLA_PROVINCIAS_CP[cp.slice(0, 2)] || cp.slice(0, 2) !== info.p_codigo)) {
       avisar('codi_postal', `El CP de origen "${cp}" tiene formato, rango o provincia incompatible; se intentará recuperar con Selenium.`, 'semantico');
       cp = null;
@@ -1418,12 +1688,14 @@ async function extraerCAT(entrada, opciones = {}) {
   // 5C. RECHAZO DE ENTIDADES INCOMPLETAS TRAS PROCESAMIENTO
   // ==========================================
 
+  /** Comprueba si un valor escalar está ausente o es una cadena en blanco. */
   const esVacio = v =>
     v === null || v === undefined || (typeof v === 'string' && v.trim() === '');
 
   const entidadesCompletas = [];
   let rechazadasPost = 0;
 
+  // Filtro final de integridad: ninguna entidad sin campos obligatorios completos pasa al resultado
   for (const entidad of entidades) {
     const idRaw = entidad.cod_entidad ? entidad.cod_entidad.replace(/^CAT:/, '') : '';
     const faltantes = [];
@@ -1484,6 +1756,13 @@ async function extraerCAT(entrada, opciones = {}) {
 // 7. USO DESDE CONSOLA
 // ==========================================
 
+/**
+ * Punto de entrada interactivo por línea de comandos: solicita el nombre del archivo XML
+ * ubicado en `data/input/`, ejecuta la extracción completa y guarda el JSON de entidades y su informe
+ * en `data/output/catalunya/`.
+ *
+ * @returns {Promise<void>}
+ */
 async function ejecutarExtraccion() {
   const consola = readline.createInterface({
     input: stdin,

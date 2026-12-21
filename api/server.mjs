@@ -1,4 +1,11 @@
-// Servidor HTTP independiente de la API de Carga. Sin dependencias: node api/server.mjs
+/**
+ * Servidor HTTP independiente de la API de Carga.
+ *
+ * Expone los endpoints REST para consultar fuentes (`/api/fuentes`), inspeccionar el estado
+ * del almacén (`/api/almacen/estado`), cargar nuevas fuentes (`/api/carga`), vaciar el almacén
+ * (`DELETE /api/almacen`) y consultar la especificación OpenAPI (`/openapi.json`, `/docs`).
+ * No requiere frameworks externos: usa únicamente `node:http`.
+ */
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -13,18 +20,21 @@ import { describirFuentes } from './fuentes.mjs';
 const DIR_ACTUAL = path.dirname(fileURLToPath(import.meta.url));
 const RUTA_OPENAPI = path.join(DIR_ACTUAL, 'openapi.json');
 
+/** Cabeceras CORS permisivas para que el frontend local pueda consumir la API. */
 const CABECERAS_CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, X-Confirmar',
 };
 
+/** Cabeceras comunes de seguridad y caché incluidas en todas las respuestas. */
 const CABECERAS_BASE = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
   ...CABECERAS_CORS,
 };
 
+/** Página HTML embebida de Swagger UI que carga `/openapi.json`. */
 const HTML_DOCS = `<!doctype html>
 <html lang="es">
 <head>
@@ -50,6 +60,14 @@ const HTML_DOCS = `<!doctype html>
 </html>
 `;
 
+/**
+ * Selecciona la implementación de almacén según la configuración disponible:
+ * Supabase si hay credenciales, archivo JSON compartido si `localDbFile` está definido,
+ * o memoria RAM como respaldo.
+ *
+ * @param {object} config Configuración cargada por `cargarConfig`.
+ * @returns {AlmacenSupabase|AlmacenArchivo|AlmacenMemoria} Instancia del almacén.
+ */
 export function crearAlmacen(config) {
   if (config.supabaseUrl && config.supabaseClave) {
     return new AlmacenSupabase({ url: config.supabaseUrl, clave: config.supabaseClave });
@@ -60,6 +78,14 @@ export function crearAlmacen(config) {
   return new AlmacenMemoria();
 }
 
+/**
+ * Lee y parsea el cuerpo JSON de una petición HTTP respetando un límite máximo de bytes.
+ *
+ * @param {http.IncomingMessage} req Petición entrante.
+ * @param {number} maxBytes Límite máximo permitido en bytes.
+ * @returns {Promise<any>} Objeto JSON deserializado.
+ * @throws {ErrorPeticion} Si el cuerpo supera `maxBytes` o no es JSON válido.
+ */
 async function leerJson(req, maxBytes) {
   const trozos = [];
   let total = 0;
@@ -72,8 +98,16 @@ async function leerJson(req, maxBytes) {
   catch { throw new ErrorPeticion('El cuerpo de la petición no es JSON válido.'); }
 }
 
+/** Mapeo entre códigos de error de almacén y códigos de estado HTTP. */
 const ESTADO_HTTP = { FUENTE_YA_CARGADA: 409, SIN_CONEXION: 502, ESQUEMA_NO_INSTALADO: 500, CLAVE_NO_VALIDA: 500, ERROR_ALMACEN: 502 };
 
+/**
+ * Construye el servidor HTTP de la API de Carga sin abrir el puerto todavía.
+ *
+ * @param {object} config Configuración de la API.
+ * @param {object} [almacen=crearAlmacen(config)] Almacén inyectable (útil para tests).
+ * @returns {http.Server} Instancia del servidor HTTP lista para `.listen()`.
+ */
 export function crearServidor(config, almacen = crearAlmacen(config)) {
   const enviar = (res, estado, cuerpo, cabecerasExtra = {}) => {
     res.writeHead(estado, { 'Content-Type': 'application/json; charset=utf-8', ...CABECERAS_BASE, ...cabecerasExtra });
@@ -94,6 +128,7 @@ export function crearServidor(config, almacen = crearAlmacen(config)) {
       const ruta = url.pathname;
       const metodo = req.method ?? 'GET';
 
+      // Respuesta preflight CORS.
       if (metodo === 'OPTIONS') {
         res.writeHead(204, CABECERAS_BASE);
         return res.end();
@@ -150,6 +185,7 @@ export function crearServidor(config, almacen = crearAlmacen(config)) {
   });
 }
 
+// Arranque directo cuando se ejecuta `node api/server.mjs` como proceso principal.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const config = cargarConfig();
   const almacen = crearAlmacen(config);

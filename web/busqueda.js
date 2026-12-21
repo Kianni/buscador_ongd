@@ -1,15 +1,39 @@
-// Interfaz de búsqueda y mapa interactivo (OpenLayers).
-// Comunica EXCLUSIVAMENTE con la API de Búsqueda.
-// Búsqueda por filtros (GET /api/busqueda) y Mapa sin filtros (GET /api/mapa) son funciones completamente independientes.
-// Todo el texto procedente de la API se inserta con textContent (nunca innerHTML).
+/**
+ * @fileoverview Lógica de cliente para la interfaz de búsqueda y mapa interactivo (OpenLayers).
+ * Comunica EXCLUSIVAMENTE con la API de Búsqueda.
+ *
+ * Arquitectura:
+ * - Búsqueda por filtros (`GET /api/busqueda`) y Mapa sin filtros (`GET /api/mapa`) son
+ *   funcionalidades completamente independientes.
+ * - Seguridad XSS: todo el texto procedente de la API se inserta mediante `textContent`
+ *   (nunca `innerHTML`).
+ */
 
+/**
+ * Atajo para obtener un elemento del DOM por su identificador.
+ * @param {string} id - Identificador del elemento HTML.
+ * @returns {HTMLElement | null} Elemento encontrado o `null`.
+ */
 const $ = id => document.getElementById(id);
+
+/**
+ * Crea un elemento del DOM asignándole propiedades y añadiendo nodos hijos de forma segura.
+ *
+ * @param {string} etiqueta - Nombre de la etiqueta HTML a crear.
+ * @param {Record<string, any>} [props={}] - Propiedades a asignar sobre el nodo creado.
+ * @param {...(Node | string | null | undefined | Array<Node | string | null | undefined>)} hijos - Nodos o textos hijos; los valores nulos o indefinidos se ignoran.
+ * @returns {HTMLElement} Elemento DOM construido.
+ */
 const el = (etiqueta, props = {}, ...hijos) => {
   const nodo = Object.assign(document.createElement(etiqueta), props);
   for (const h of hijos.flat()) if (h !== null && h !== undefined) nodo.append(h);
   return nodo;
 };
 
+/**
+ * Diccionario de códigos de ámbito normalizados a su etiqueta legible en español.
+ * @type {Record<string, string>}
+ */
 const ETIQUETAS_AMBITO = {
   MAYORES: 'Mayores',
   DISCAPACIDAD: 'Discapacidad',
@@ -25,6 +49,15 @@ const ETIQUETAS_AMBITO = {
   CULTURA_Y_DESARROLLO_COMUNITARIO: 'Cultura y desarrollo comunitario',
 };
 
+/**
+ * Determina la URL base de la API de Búsqueda siguiendo este orden de prioridad:
+ * 1. Parámetro de consulta `?api=...` en la URL actual.
+ * 2. Configuración inyectada en `window.__ONGD_CONFIG__?.apiBusquedaUrl` (desde `/config.js`).
+ * 3. Ruta relativa vacía si la página se sirve directamente desde el puerto `3001`.
+ * 4. Mismo protocolo y host actual apuntando al puerto `3001`.
+ *
+ * @returns {string} URL base sin barra diagonal final (o cadena vacía si es el mismo origen).
+ */
 function resolverBaseApiBusqueda() {
   const params = new URLSearchParams(window.location.search);
   const explicita = params.get('api');
@@ -36,9 +69,20 @@ function resolverBaseApiBusqueda() {
   return `${window.location.protocol === 'https:' ? 'https' : 'http'}://${host}:3001`;
 }
 
+/**
+ * URL base resuelta de la API de Búsqueda.
+ * @type {string}
+ */
 const API_BUSQUEDA = resolverBaseApiBusqueda();
 $('enlace-openapi').href = `${API_BUSQUEDA || window.location.origin}/docs`;
 
+/**
+ * Realiza una petición GET a la API de Búsqueda y devuelve el JSON parseado.
+ *
+ * @param {string} ruta - Ruta relativa del endpoint (incluyendo query string si procede).
+ * @returns {Promise<any>} Datos JSON devueltos por la API.
+ * @throws {Error} Si la respuesta HTTP indica error (`!res.ok`).
+ */
 async function consultarApi(ruta) {
   const res = await fetch(`${API_BUSQUEDA}${ruta}`);
   const datos = await res.json().catch(() => ({}));
@@ -46,10 +90,24 @@ async function consultarApi(ruta) {
   return datos;
 }
 
+/**
+ * Convierte un código de ámbito en su etiqueta legible; si no existe en el diccionario,
+ * devuelve el propio valor recibido.
+ *
+ * @param {string | null | undefined} valor - Código de ámbito.
+ * @returns {string} Etiqueta legible para mostrar en la interfaz.
+ */
 function etiquetaAmbito(valor) {
   return ETIQUETAS_AMBITO[valor] ?? valor ?? '';
 }
 
+/**
+ * Valida y construye un elemento `<a>` seguro para una URL externa, permitiendo únicamente
+ * protocolos `http:` y `https:` y añadiendo `rel="noopener noreferrer"`.
+ *
+ * @param {string | null | undefined} url - URL recibida de los datos de la entidad.
+ * @returns {HTMLAnchorElement | null} Enlace seguro o `null` si la URL no es válida o usa un esquema inseguro.
+ */
 function enlaceSeguro(url) {
   if (!url || typeof url !== 'string') return null;
   const limpia = url.trim();
@@ -68,6 +126,11 @@ function enlaceSeguro(url) {
 // 1. BÚSQUEDA POR FILTROS (INDEPENDIENTE DEL MAPA)
 // ============================================================================
 
+/**
+ * Obtiene desde `/api/busqueda/filtros` los catálogos de ámbitos, provincias y localidades
+ * disponibles en el almacén y puebla los controles de filtro del formulario.
+ * @returns {Promise<void>}
+ */
 async function cargarCatalogoFiltros() {
   const datos = await consultarApi('/api/busqueda/filtros');
 
@@ -90,6 +153,13 @@ async function cargarCatalogoFiltros() {
   }
 }
 
+/**
+ * Renderiza en la tabla `#cuerpo-resultados` las entidades devueltas por la API de Búsqueda
+ * y actualiza el contador de resultados.
+ *
+ * @param {{ total?: number, resultados?: Array<object> }} respuesta - Respuesta de `GET /api/busqueda`.
+ * @returns {void}
+ */
 function pintarResultadosBusqueda(respuesta) {
   const cuerpo = $('cuerpo-resultados');
   const resultados = respuesta.resultados ?? [];
@@ -105,6 +175,7 @@ function pintarResultadosBusqueda(respuesta) {
   }
 
   for (const r of resultados) {
+    // Celda de contacto: combina teléfono/email con enlace web validado o texto plano.
     const celdaContacto = el('div', { className: 'celda-contacto' });
     if (r.contacto) celdaContacto.append(el('span', { textContent: r.contacto }));
     const link = enlaceSeguro(r.url);
@@ -127,6 +198,13 @@ function pintarResultadosBusqueda(respuesta) {
   }
 }
 
+/**
+ * Recoge los filtros activos del formulario, consulta `GET /api/busqueda` y actualiza la tabla
+ * y el mensaje informativo de estado.
+ *
+ * @param {SubmitEvent} [evento] - Evento `submit` opcional cuando se invoca desde el formulario.
+ * @returns {Promise<void>}
+ */
 async function ejecutarBusqueda(evento) {
   if (evento) evento.preventDefault();
   const mensaje = $('mensaje-busqueda');
@@ -156,6 +234,7 @@ async function ejecutarBusqueda(evento) {
   }
 }
 
+// Manejadores del formulario de búsqueda por filtros.
 $('form-busqueda').addEventListener('submit', ejecutarBusqueda);
 $('btn-limpiar').addEventListener('click', () => {
   $('form-busqueda').reset();
@@ -166,6 +245,10 @@ $('btn-limpiar').addEventListener('click', () => {
 // 2. MAPA INTERACTIVO CON OPENLAYERS (INDEPENDIENTE DE LA BÚSQUEDA)
 // ============================================================================
 
+/**
+ * Estado compartido de la instancia de OpenLayers y los puntos geolocalizados cargados.
+ * @type {{ mapa: any, fuenteVector: any, overlay: any, puntos: Array<object> }}
+ */
 const estadoMapa = {
   mapa: null,
   fuenteVector: null,
@@ -173,11 +256,23 @@ const estadoMapa = {
   puntos: [],
 };
 
+/**
+ * Oculta el popup del mapa y limpia la posición de su overlay.
+ * @returns {void}
+ */
 function cerrarPopup() {
   $('popup-mapa').hidden = true;
   if (estadoMapa.overlay) estadoMapa.overlay.setPosition(undefined);
 }
 
+/**
+ * Rellena y muestra el popup del mapa en la coordenada indicada con la información
+ * de una o varias entidades ubicadas en el mismo punto.
+ *
+ * @param {Array<number>} coordenada - Coordenada en proyección del mapa (EPSG:3857).
+ * @param {Array<object>} listaPuntos - Entidades encontradas bajo el clic del usuario.
+ * @returns {void}
+ */
 function mostrarPopup(coordenada, listaPuntos) {
   const contenedor = $('popup-contenido');
   contenedor.replaceChildren();
@@ -197,6 +292,12 @@ function mostrarPopup(coordenada, listaPuntos) {
   estadoMapa.overlay.setPosition(coordenada);
 }
 
+/**
+ * Inicializa de forma perezosa (una sola vez) el mapa de OpenLayers, su capa vectorial de puntos,
+ * el overlay del popup y los eventos de interacción con el ratón.
+ *
+ * @returns {boolean} `true` si OpenLayers está disponible y el mapa quedó inicializado; `false` en caso contrario.
+ */
 function inicializarOpenLayers() {
   if (estadoMapa.mapa) return true;
   if (typeof window.ol === 'undefined') {
@@ -209,6 +310,7 @@ function inicializarOpenLayers() {
   const ol = window.ol;
   estadoMapa.fuenteVector = new ol.source.Vector();
 
+  // Capa vectorial con estilo circular azul y borde blanco para los marcadores de entidades.
   const capaPuntos = new ol.layer.Vector({
     source: estadoMapa.fuenteVector,
     style: new ol.style.Style({
@@ -220,6 +322,7 @@ function inicializarOpenLayers() {
     }),
   });
 
+  // Overlay flotante vinculado al elemento HTML del popup.
   estadoMapa.overlay = new ol.Overlay({
     element: $('popup-mapa'),
     autoPan: { animation: { duration: 200 } },
@@ -240,6 +343,7 @@ function inicializarOpenLayers() {
     }),
   });
 
+  // Al hacer clic en el mapa, recopila todas las entidades en ese píxel y abre o cierra el popup.
   estadoMapa.mapa.on('singleclick', evento => {
     const encontrados = [];
     estadoMapa.mapa.forEachFeatureAtPixel(evento.pixel, feature => {
@@ -254,6 +358,7 @@ function inicializarOpenLayers() {
     }
   });
 
+  // Cambia el cursor a puntero cuando el ratón pasa sobre un marcador.
   estadoMapa.mapa.on('pointermove', evento => {
     const sobrePunto = estadoMapa.mapa.hasFeatureAtPixel(evento.pixel, { hitTolerance: 6 });
     estadoMapa.mapa.getTargetElement().style.cursor = sobrePunto ? 'pointer' : '';
@@ -263,6 +368,10 @@ function inicializarOpenLayers() {
   return true;
 }
 
+/**
+ * Ajusta la vista del mapa para encuadrar la extensión geográfica de todos los puntos cargados.
+ * @returns {void}
+ */
 function encuadrarTodosLosPuntos() {
   if (!estadoMapa.mapa || !estadoMapa.fuenteVector) return;
   const features = estadoMapa.fuenteVector.getFeatures();
@@ -271,11 +380,24 @@ function encuadrarTodosLosPuntos() {
   estadoMapa.mapa.getView().fit(extension, { padding: [48, 48, 48, 48], maxZoom: 13, duration: 300 });
 }
 
+/**
+ * Anima la cámara del mapa hacia una coordenada geográfica (longitud/latitud) y nivel de zoom concretos.
+ *
+ * @param {number} lon - Longitud en grados decimales (WGS84).
+ * @param {number} lat - Latitud en grados decimales (WGS84).
+ * @param {number} zoom - Nivel de zoom objetivo.
+ * @returns {void}
+ */
 function centrarEn(lon, lat, zoom) {
   if (!estadoMapa.mapa || typeof window.ol === 'undefined') return;
   estadoMapa.mapa.getView().animate({ center: window.ol.proj.fromLonLat([lon, lat]), zoom, duration: 300 });
 }
 
+/**
+ * Consulta `GET /api/mapa` para obtener todas las entidades geolocalizadas y las dibuja
+ * como marcadores vectoriales en OpenLayers.
+ * @returns {Promise<void>}
+ */
 async function cargarMapa() {
   const mensaje = $('mensaje-mapa');
   mensaje.className = 'mensaje-panel';
@@ -292,6 +414,7 @@ async function cargarMapa() {
     if (inicializarOpenLayers()) {
       const ol = window.ol;
       estadoMapa.fuenteVector.clear();
+      // Convierte cada entidad con coordenadas numéricas válidas en una Feature de OpenLayers.
       const features = puntos
         .filter(p => typeof p.longitud === 'number' && typeof p.latitud === 'number')
         .map(p => {
@@ -315,6 +438,7 @@ async function cargarMapa() {
   }
 }
 
+// Manejadores de los controles de navegación y recarga del mapa.
 $('btn-recargar-mapa').addEventListener('click', cargarMapa);
 $('btn-mapa-todo').addEventListener('click', encuadrarTodosLosPuntos);
 $('btn-mapa-peninsula').addEventListener('click', () => centrarEn(-0.37, 40.2, 7));
@@ -324,6 +448,12 @@ $('btn-mapa-canarias').addEventListener('click', () => centrarEn(-15.6, 28.2, 8)
 // ARRANQUE INICIAL
 // ============================================================================
 
+/**
+ * Punto de entrada de la interfaz de búsqueda y mapa:
+ * 1. Verifica la conectividad con `/health` de la API de Búsqueda.
+ * 2. Lanza en paralelo la carga de filtros + búsqueda inicial y la carga del mapa.
+ * @returns {Promise<void>}
+ */
 async function iniciar() {
   const estadoApi = $('estado-api');
   try {

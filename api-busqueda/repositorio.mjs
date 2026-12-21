@@ -1,4 +1,12 @@
-// Capa de repositorio de la API de Búsqueda: Supabase (PostgREST), archivo local y memoria.
+/**
+ * Capa de repositorio de la API de Búsqueda.
+ *
+ * Abstrae tres backends de lectura intercambiables bajo el mismo contrato
+ * (`buscar`, `listarParaMapa`, `listarFiltros`):
+ * - `RepositorioSupabase`: consultas REST/PostgREST contra Supabase.
+ * - `RepositorioMemoria`: filtrado en RAM sobre un array o un `AlmacenMemoria`.
+ * - `RepositorioArchivo`: subclase de `RepositorioMemoria` que lee un snapshot JSON en disco.
+ */
 import path from 'node:path';
 import { leerSnapshotArchivo } from '../lib/almacen-archivo.mjs';
 import {
@@ -10,7 +18,14 @@ import {
   tieneCoordenadasValidas,
 } from './busqueda.mjs';
 
+/**
+ * Error tipado emitido por los repositorios ante fallos de red, clave o lectura de almacén.
+ */
 export class ErrorRepositorio extends Error {
+  /**
+   * @param {string} codigo Código simbólico (`SIN_CONEXION`, `CLAVE_NO_VALIDA`, `ERROR_ALMACEN`).
+   * @param {string} [mensaje] Mensaje descriptivo.
+   */
   constructor(codigo, mensaje) {
     super(mensaje ?? codigo);
     this.name = 'ErrorRepositorio';
@@ -18,30 +33,40 @@ export class ErrorRepositorio extends Error {
   }
 }
 
+/** Proyección PostgREST para búsquedas (sin latitud/longitud) con join interno a localidad y provincia. */
 const SELECT_BUSQUEDA =
   'cod_entidad,nombre,ambito,direccion,codigo_postal,descripcion,contacto,url,fuente,localidad!inner(codigo,nombre,provincia!inner(codigo,nombre))';
 
+/** Proyección PostgREST para el endpoint de mapa (solo 8 campos esenciales para marcadores). */
 const SELECT_MAPA =
   'cod_entidad,nombre,ambito,direccion,latitud,longitud,localidad!inner(nombre,provincia!inner(nombre))';
 
+/** Elimina comodines `*` para evitar alterar patrones `ilike` en PostgREST. */
 function sanitizarIlike(valor) {
   return String(valor).replaceAll('*', '');
 }
 
+/** Elimina caracteres reservados de sintaxis `or=(...)` en PostgREST (`*`, `(`, `)`, `,`). */
 function sanitizarOr(valor) {
   return String(valor).replace(/[*(),]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+/** Extrae el total de filas de la cabecera HTTP `Content-Range` (p. ej. `0-19/142`). */
 function parsearTotalContentRange(cabecera, respaldo) {
   if (!cabecera) return respaldo;
   const m = /\/(\d+)$/.exec(String(cabecera).trim());
   return m ? Number(m[1]) : respaldo;
 }
 
+/** Comparador alfabético en español insensible a mayúsculas y tildes. */
 function compararTextoEs(a, b) {
   return String(a ?? '').localeCompare(String(b ?? ''), 'es', { sensitivity: 'base' });
 }
 
+/**
+ * Repositorio de solo lectura que consulta las tablas `entidad`, `localidad` y `provincia`
+ * en Supabase mediante PostgREST.
+ */
 export class RepositorioSupabase {
   constructor({ url, clave, fetchFn = fetch }) {
     this.tipo = 'supabase';
@@ -176,6 +201,10 @@ export class RepositorioSupabase {
   }
 }
 
+/**
+ * Repositorio en memoria para pruebas y ejecución sin base de datos externa.
+ * Acepta tanto un array de entidades como una instancia de `AlmacenMemoria` (con `entidades` Map).
+ */
 export class RepositorioMemoria {
   constructor(entidadesIniciales = []) {
     this.tipo = 'memoria';
@@ -286,6 +315,10 @@ export class RepositorioMemoria {
   }
 }
 
+/**
+ * Repositorio de solo lectura respaldado por el archivo JSON compartido (`LOCAL_DB_FILE`),
+ * releyendo el snapshot en cada consulta para reflejar las cargas realizadas desde la API de Carga.
+ */
 export class RepositorioArchivo extends RepositorioMemoria {
   constructor(rutaArchivo) {
     super([]);

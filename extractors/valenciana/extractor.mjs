@@ -1,25 +1,28 @@
 
-// Extractor de la Comunitat Valenciana (CV): CSV -> JSON con el formato común del esquema global.
-//
-// Formato de salida (diagrama "Esquema global"): Entidad -> Localidad -> Provincia.
-//
-// Uso como módulo:
-//   import { extraerCV } from './extractor.mjs';
-//   const { entidades, informe } = await extraerCV(textoCsv);
-//
-// Uso desde consola:
-//   node extractor.mjs entrada.csv [salida.json]
-//
-// Política de errores:
-//   - Se informa de los registros erróneos (rechazados).
-//   - Se reparan los datos cuando es posible.
-//   - Se informa de los datos que no se pueden obtener de servicios externos.
-//   - Los fallos de Selenium no provocan el rechazo de registros.
-//
-// Código postal:
-//   Se obtiene mediante geocodificación inversa con Selenium en coordenadas-gps.com.
-//   Las coordenadas UTM EPSG:25830 se convierten a WGS84 EPSG:4326.
-//   El código INE identifica el municipio, no el código postal.
+/**
+ * @fileoverview Extractor de la Comunitat Valenciana (CV): transforma datos de centros
+ * desde CSV o registros de wrapper al formato JSON del esquema global común.
+ *
+ * Formato de salida (diagrama "Esquema global"): Entidad -> Localidad -> Provincia.
+ *
+ * Uso como módulo:
+ *   import { extraerCV } from './extractor.mjs';
+ *   const { entidades, informe } = await extraerCV(textoCsv);
+ *
+ * Uso desde consola:
+ *   node extractor.mjs entrada.csv [salida.json]
+ *
+ * Política de errores:
+ *   - Se informa de los registros erróneos (rechazados).
+ *   - Se reparan los datos cuando es posible.
+ *   - Se informa de los datos que no se pueden obtener de servicios externos.
+ *   - Los fallos de Selenium no provocan el rechazo de registros por sí mismos.
+ *
+ * Código postal:
+ *   Se obtiene mediante geocodificación inversa con Selenium en coordenadas-gps.com.
+ *   Las coordenadas UTM EPSG:25830 se convierten a WGS84 EPSG:4326.
+ *   El código INE identifica el municipio, no el código postal.
+ */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,17 +42,28 @@ import {
   crearGeocodificador,
 } from '../canarias/geocodificador.mjs';
 
+/**
+ * Prefijo identificador de la fuente de datos para construir `cod_entidad` (`CV:<id>`).
+ * @constant {string}
+ */
 export const PREFIJO_FUENTE = 'CV';
 
-// Provincias de la Comunitat Valenciana
-// Código INE = dos primeros dígitos del código de municipio.
+/**
+ * Mapa inmutable de códigos INE de provincia (2 primeros dígitos del código de municipio)
+ * a su denominación oficial bilingüe en la Comunitat Valenciana.
+ * @constant {Readonly<Record<string, string>>}
+ */
 export const PROVINCIAS = Object.freeze({
   '03': 'Alacant/Alicante',
   '12': 'Castelló/Castellón',
   '46': 'València/Valencia',
 });
 
-// Columna sector -> enum Ambito del esquema global.
+/**
+ * Correspondencia normalizada entre la columna `sector` del CSV de origen
+ * y los valores del enum `Ambito` definido en el esquema global.
+ * @constant {Readonly<Record<string, string>>}
+ */
 const AMBITO_POR_SECTOR = Object.freeze({
   'personas mayores': 'MAYORES',
   'personas con discapacidad': 'DISCAPACIDAD',
@@ -61,6 +75,10 @@ const AMBITO_POR_SECTOR = Object.freeze({
   mujeres: 'MUJER',
 });
 
+/**
+ * Lista de nombres de columna cuya presencia en la cabecera de entrada es imprescindible.
+ * @constant {string[]}
+ */
 const COLUMNAS_OBLIGATORIAS = [
   'WKT',
   'id',
@@ -77,16 +95,41 @@ const COLUMNAS_OBLIGATORIAS = [
   'y_25830',
 ];
 
-// Caja envolvente (EPSG:25830) con margen para la Comunitat Valenciana.
+/**
+ * Límite oeste (X mínimo) en coordenadas UTM 30N (EPSG:25830) con margen para la Comunitat Valenciana.
+ * @constant {number}
+ */
 const UTM_MIN_X = 600000;
+/**
+ * Límite este (X máximo) en coordenadas UTM 30N (EPSG:25830) con margen para la Comunitat Valenciana.
+ * @constant {number}
+ */
 const UTM_MAX_X = 850000;
+/**
+ * Límite sur (Y mínimo) en coordenadas UTM 30N (EPSG:25830) con margen para la Comunitat Valenciana.
+ * @constant {number}
+ */
 const UTM_MIN_Y = 4150000;
+/**
+ * Límite norte (Y máximo) en coordenadas UTM 30N (EPSG:25830) con margen para la Comunitat Valenciana.
+ * @constant {number}
+ */
 const UTM_MAX_Y = 4560000;
 
 // ---------------------------------------------------------------------------
 // Utilidades
 // ---------------------------------------------------------------------------
 
+/**
+ * Normaliza un texto para comparaciones insensibles a mayúsculas, tildes y espacios múltiples.
+ *
+ * Expresiones regulares aplicadas:
+ * - `/[\u0300-\u036f]/g`: elimina las marcas diacríticas combinadas tras descomponer en NFD.
+ * - `/\s+/g`: colapsa cualquier secuencia de espacios/saltos en un único espacio.
+ *
+ * @param {*} texto Valor de entrada a normalizar.
+ * @returns {string} Clave normalizada en minúsculas y sin diacríticos.
+ */
 const clave = texto =>
   String(texto ?? '')
     .trim()
@@ -95,13 +138,27 @@ const clave = texto =>
     .toLowerCase()
     .replace(/\s+/g, ' ');
 
+/**
+ * Limpia un valor textual colapsando espacios internos (`/\s+/g`) y recortando extremos.
+ *
+ * @param {*} texto Valor de entrada a limpiar.
+ * @returns {string|null} Texto limpio o `null` si resulta vacío.
+ */
 const limpiar = texto => {
   const valor = String(texto ?? '').replace(/\s+/g, ' ').trim();
   return valor === '' ? null : valor;
 };
 
-/** Lee un CSV con comas, comillas escapadas, saltos de línea dentro de campos y BOM. */
+/**
+ * Parsea un texto CSV respetando comas, comillas escapadas (`""`), saltos de línea
+ * dentro de campos entrecomillados y eliminación de marca BOM inicial.
+ *
+ * @param {string} texto Contenido completo del archivo CSV.
+ * @returns {string[][]} Matriz de filas y columnas (excluyendo filas completamente vacías).
+ * @throws {Error} Si el CSV termina con comillas sin cerrar.
+ */
 export function parseCsv(texto) {
+  // `/^\uFEFF/`: elimina el carácter BOM (Byte Order Mark) UTF-8 al inicio del texto si existe.
   texto = String(texto).replace(/^\uFEFF/, '');
 
   const filas = [];
@@ -109,11 +166,13 @@ export function parseCsv(texto) {
   let campo = '';
   let entreComillas = false;
 
+  // Cierra el campo actual y lo añade a la fila en curso.
   const cerrarCampo = () => {
     fila.push(campo);
     campo = '';
   };
 
+  // Cierra la fila actual y la guarda solo si contiene algún valor no vacío.
   const cerrarFila = () => {
     cerrarCampo();
 
@@ -129,6 +188,7 @@ export function parseCsv(texto) {
 
     if (entreComillas) {
       if (c === '"' && texto[i + 1] === '"') {
+        // Comilla doble escapada dentro de un campo entrecomillado.
         campo += '"';
         i++;
       } else if (c === '"') {
@@ -141,6 +201,7 @@ export function parseCsv(texto) {
     } else if (c === ',') {
       cerrarCampo();
     } else if (c === '\n' || c === '\r') {
+      // Soporta finales de línea CRLF (`\r\n`) consumiendo el `\n` contiguo.
       if (c === '\r' && texto[i + 1] === '\n') {
         i++;
       }
@@ -155,6 +216,7 @@ export function parseCsv(texto) {
     throw new Error('El CSV tiene comillas sin cerrar.');
   }
 
+  // Volcado del último campo/fila si el archivo no termina en salto de línea.
   if (campo !== '' || fila.length) {
     cerrarFila();
   }
@@ -162,7 +224,14 @@ export function parseCsv(texto) {
   return filas;
 }
 
-/** Carga la tabla de municipios de referencia. */
+/**
+ * Carga la tabla de municipios de referencia de la Comunitat Valenciana desde CSV.
+ * Además de mapear `codigo_ine -> nombre`, adjunta en `mapa.aliases` un `Map`
+ * con variantes aceptadas (p. ej. en castellano) normalizadas mediante `clave()`.
+ *
+ * @param {string} [ruta] Ruta al archivo CSV de municipios (por defecto `municipios_cv.csv` junto al módulo).
+ * @returns {Map<string, string> & { aliases: Map<string, Set<string>> }} Mapa de códigos INE a nombres oficiales.
+ */
 export function cargarMunicipios(
   ruta = path.join(
     path.dirname(fileURLToPath(import.meta.url)),
@@ -193,21 +262,33 @@ export function cargarMunicipios(
 // Serie de Krüger sobre el elipsoide GRS80.
 // ---------------------------------------------------------------------------
 
+/**
+ * Convierte coordenadas proyectadas UTM huso 30N (ETRS89, EPSG:25830) a coordenadas
+ * geográficas decimales WGS84 (EPSG:4326) mediante la serie inversa de Krüger sobre el elipsoide GRS80.
+ *
+ * @param {number} este Coordenada Este (X) en metros.
+ * @param {number} norte Coordenada Norte (Y) en metros.
+ * @returns {{ longitud: number, latitud: number }} Longitud y latitud redondeadas a 6 decimales.
+ */
 export function utm30ToLonLat(este, norte) {
+  // Parámetros geodésicos del elipsoide GRS80 y proyección UTM zona 30N.
   const a = 6378137;
   const f = 1 / 298.257222101;
   const k0 = 0.9996;
   const E0 = 500000;
   const lon0 = -3 * Math.PI / 180;
 
+  // Tercer achatamiento (n) y sus potencias para las series de Krüger.
   const n = f / (2 - f);
   const n2 = n * n;
   const n3 = n2 * n;
   const n4 = n3 * n;
 
+  // Radio rectificante del meridiano.
   const A = a / (1 + n) *
     (1 + n2 / 4 + n4 / 64);
 
+  // Coeficientes beta de la transformación inversa de coordenadas proyectadas a conformes.
   const beta = [
     n / 2 - 2 * n2 / 3 + 37 * n3 / 96 - n4 / 360,
     n2 / 48 + n3 / 15 - 437 * n4 / 1440,
@@ -215,6 +296,7 @@ export function utm30ToLonLat(este, norte) {
     4397 * n4 / 161280,
   ];
 
+  // Coeficientes delta para pasar de latitud conforme (chi) a latitud geodésica.
   const delta = [
     2 * n - 2 * n2 / 3 - 2 * n3 + 116 * n4 / 45,
     7 * n2 / 3 - 8 * n3 / 5 - 227 * n4 / 45,
@@ -235,6 +317,7 @@ export function utm30ToLonLat(este, norte) {
     eta2 -= b * Math.cos(j * xi) * Math.sinh(j * eta);
   });
 
+  // Latitud conforme intermedia.
   const chi = Math.asin(Math.sin(xi2) / Math.cosh(eta2));
 
   let lat = chi;
@@ -248,6 +331,7 @@ export function utm30ToLonLat(este, norte) {
     Math.cos(xi2)
   );
 
+  // Redondeo a 6 decimales (~0.11 m en el ecuador).
   const grados = r =>
     Math.round(r * 180 / Math.PI * 1e6) / 1e6;
 
@@ -257,6 +341,15 @@ export function utm30ToLonLat(este, norte) {
   };
 }
 
+/**
+ * Parsea un valor numérico UTM admitiendo coma o punto como separador decimal.
+ *
+ * Expresión regular `/^-?\d+([.,]\d+)?$/`: exige signo opcional, parte entera
+ * y parte decimal opcional separada por `.` o `,`.
+ *
+ * @param {*} texto Valor textual de coordenada.
+ * @returns {number|null} Número parseado o `null` si el formato no es válido.
+ */
 const numeroUtm = texto => {
   const valor = String(texto ?? '').trim();
 
@@ -267,6 +360,15 @@ const numeroUtm = texto => {
   return Number(valor.replace(',', '.'));
 };
 
+/**
+ * Extrae el par de coordenadas `(x, y)` de una geometría WKT de tipo `POINT(x y)`.
+ *
+ * Expresión regular `/^POINT\s*\(\s*(-?\d+(?:[.,]\d+)?)\s+(-?\d+(?:[.,]\d+)?)\s*\)$/i`:
+ * captura dos números reales (con punto o coma decimal) separados por espacios dentro de `POINT(...)`.
+ *
+ * @param {*} wkt Cadena WKT de entrada.
+ * @returns {{ x: number|null, y: number|null }|null} Coordenadas extraídas o `null` si no coincide.
+ */
 function leerWkt(wkt) {
   const m = /^POINT\s*\(\s*(-?\d+(?:[.,]\d+)?)\s+(-?\d+(?:[.,]\d+)?)\s*\)$/i
     .exec(String(wkt ?? '').trim());
@@ -276,6 +378,14 @@ function leerWkt(wkt) {
     : null;
 }
 
+/**
+ * Comprueba si un par de coordenadas UTM 30N es finito y cae dentro de la caja
+ * envolvente definida para la Comunitat Valenciana.
+ *
+ * @param {number|null} x Coordenada Este UTM.
+ * @param {number|null} y Coordenada Norte UTM.
+ * @returns {boolean} `true` si ambas coordenadas son válidas y están en rango.
+ */
 const utmValido = (x, y) =>
   x !== null &&
   y !== null &&
@@ -297,8 +407,8 @@ const utmValido = (x, y) =>
  * @param {number} latitud Latitud WGS84.
  * @param {number} longitud Longitud WGS84.
  * @param {string} [provinciaCodigo] Código INE de provincia (2 dígitos).
- * @param {object} [buscador] Instancia reutilizable de crearBuscadorCoordenadas.
- * @returns {Promise<string|null>}
+ * @param {object|null} [buscador] Instancia reutilizable de `crearBuscadorCoordenadas`.
+ * @returns {Promise<string|null>} Código postal de 5 dígitos (`/^\d{5}$/`) o `null` si falla o no es válido.
  */
 export async function obtenerCodigoPostal(
   latitud,
@@ -306,11 +416,12 @@ export async function obtenerCodigoPostal(
   provinciaCodigo = '',
   buscador = null,
 ) {
-
+  // Si no se recibe un buscador externo, se crea y cierra una sesión propia en esta llamada.
   const propio = !buscador;
   const instancia = buscador ?? await crearBuscadorCoordenadas({ validar: coordenadasValidasEspana });
   try {
     const cp = await instancia.buscarCodigoPostal(latitud, longitud, '', provinciaCodigo);
+    // `/^\d{5}$/`: valida que el resultado sea exactamente un código postal español de 5 dígitos.
     const codigoPostal = /^\d{5}$/.test(String(cp ?? '')) ? String(cp) : null;
     return codigoPostal;
   } catch (error) {
@@ -327,10 +438,11 @@ export async function obtenerCodigoPostal(
  * Completa los códigos postales de las entidades mediante Selenium.
  *
  * Reutiliza una única sesión de navegador para todas las consultas pendientes.
- * Los errores se registran como avisos, nunca como rechazos.
+ * Los errores se registran como avisos (`servicio_externo`), nunca como rechazos directos.
  *
- * @param {object[]} entidades
- * @param {object} informe
+ * @param {object[]} entidades Lista de entidades pendientes de código postal.
+ * @param {object} informe Objeto acumulador de estadísticas, avisos y errores del proceso.
+ * @returns {Promise<void>}
  */
 async function completarCodigosPostales(entidades, informe) {
   const pendientes = entidades.filter(
@@ -396,9 +508,16 @@ async function completarCodigosPostales(entidades, informe) {
 // ---------------------------------------------------------------------------
 
 /**
+ * Extrae, valida, repara y normaliza los centros de la Comunitat Valenciana al esquema global.
+ *
  * @param {string|object[]} entrada Contenido del CSV de la Comunitat Valenciana o array de registros del Wrapper CV.
- * @param {{municipios?: Map<string,string>}} [opciones]
- * @returns {Promise<{entidades: object[], informe: object}>}
+ * @param {object} [opciones] Opciones de configuración de la extracción.
+ * @param {Map<string,string>} [opciones.municipios] Mapa personalizado de municipios INE -> nombre oficial.
+ * @param {boolean} [opciones.geocodificar] Si es `true`, activa geocodificación completa; si es `false`, omite Selenium; si se omite, completa solo códigos postales faltantes.
+ * @param {object} [opciones.geocodificador] Instancia externa de geocodificador compatible con `.geocodificar(entidad)`.
+ * @param {boolean} [opciones.headless=true] Indica si el navegador Selenium se ejecuta en modo headless.
+ * @returns {Promise<{entidades: object[], informe: object}>} Entidades válidas y el informe detallado de ejecución.
+ * @throws {Error} Si la entrada está vacía, tiene formato inválido o carece de columnas obligatorias.
  */
 export async function extraerCV(entrada, opciones = {}) {
   const municipios =
@@ -407,6 +526,7 @@ export async function extraerCV(entrada, opciones = {}) {
   let cabecera;
   let filasDatos;
 
+  // Normalización de la entrada: soporta tanto array de objetos (wrapper) como texto CSV plano.
   if (Array.isArray(entrada)) {
     if (entrada.length === 0) {
       throw new Error(
@@ -417,6 +537,7 @@ export async function extraerCV(entrada, opciones = {}) {
     const clavesCabecera = [];
     const vistasCabecera = new Set();
 
+    // Recopila la unión ordenada de claves de todos los objetos como cabecera.
     for (const registro of entrada) {
       if (!registro || typeof registro !== 'object' || Array.isArray(registro)) {
         throw new Error(
@@ -445,6 +566,7 @@ export async function extraerCV(entrada, opciones = {}) {
       );
     }
 
+    // Proyecta cada objeto a una fila posicional alineada con `cabecera`.
     filasDatos = entrada.map(registro =>
       cabecera.map(c =>
         registro[c] === null || registro[c] === undefined ? '' : String(registro[c])
@@ -474,6 +596,7 @@ export async function extraerCV(entrada, opciones = {}) {
     filasDatos = filas.slice(1);
   }
 
+  // Estructura del informe de calidad e incidencias de la extracción.
   const informe = {
     fuente: 'Comunitat Valenciana',
 
@@ -509,12 +632,13 @@ export async function extraerCV(entrada, opciones = {}) {
 
   const entidades = [];
 
-  // id -> JSON de la fila original.
+  // Registro de IDs ya procesados: id -> { firma, fila } para detectar duplicados idénticos o en conflicto.
   const vistos = new Map();
 
   filasDatos.forEach((valores, indice) => {
     const fila = indice + 1;
 
+    // Descarta filas cuyo número de columnas no coincide con la cabecera.
     if (valores.length !== cabecera.length) {
       informe.rechazados.push({
         fila,
@@ -537,6 +661,7 @@ export async function extraerCV(entrada, opciones = {}) {
     const reparados = [];
     const avisos = [];
 
+    // Helpers locales por fila para registrar reparaciones, avisos o rechazos.
     const reparar = (
       campo,
       antes,
@@ -592,6 +717,7 @@ export async function extraerCV(entrada, opciones = {}) {
       );
     }
 
+    // Firma serializada de los valores recortados para distinguir duplicados idénticos de conflictos.
     const firma = JSON.stringify(
       valores.map(v => v.trim())
     );
@@ -641,6 +767,7 @@ export async function extraerCV(entrada, opciones = {}) {
 
     let municipio = limpiar(r.municipio);
 
+    // `/^\d{5}$/`: exige código INE municipal de exactamente 5 dígitos.
     if (!/^\d{5}$/.test(codigoIne)) {
       return rechazar(
         'cod_ine_mun',
@@ -666,6 +793,7 @@ export async function extraerCV(entrada, opciones = {}) {
       );
     }
 
+    // Comprobación semántica contra el nomenclátor oficial y sus alias aceptados.
     const esperado = municipios.get(codigoIne);
 
     const aliasAceptado =
@@ -695,6 +823,7 @@ export async function extraerCV(entrada, opciones = {}) {
       );
     }
 
+    // El prefijo del código INE prevalece sobre la columna `provincia` si hay discrepancia.
     const nombreProvincia = PROVINCIAS[codigoProvincia];
 
     const provinciaOrigen = limpiar(r.provincia);
@@ -752,6 +881,7 @@ export async function extraerCV(entrada, opciones = {}) {
     const textoX = String(r.x_25830 ?? '').trim();
     const textoY = String(r.y_25830 ?? '').trim();
 
+    // Registra reparación si las coordenadas venían con coma decimal.
     if (
       (textoX.includes(',') && x !== null) ||
       (textoY.includes(',') && y !== null)
@@ -787,6 +917,7 @@ export async function extraerCV(entrada, opciones = {}) {
     if (utmValido(x, y)) {
       ({ longitud, latitud } = utm30ToLonLat(x, y));
 
+      // Avisa si el punto WKT discrepa en más de 1 metro respecto a x_25830/y_25830.
       if (
         wkt &&
         utmValido(wkt.x, wkt.y) &&
@@ -854,6 +985,7 @@ export async function extraerCV(entrada, opciones = {}) {
     // --- Datos no disponibles en el CSV
 
     const cpOrigen = limpiar(r.codigo_postal);
+    // `/^\d{5}$/`: acepta código postal preexistente solo si tiene 5 dígitos y coincide con la provincia.
     const codigoPostalInicial = cpOrigen && /^\d{5}$/.test(cpOrigen) && cpOrigen.slice(0, 2) === codigoProvincia
       ? cpOrigen
       : null;
@@ -906,10 +1038,11 @@ export async function extraerCV(entrada, opciones = {}) {
   });
 
   // -------------------------------------------------------------------------
-  // Enriquecimiento de datos: obtención de códigos postales
+  // Enriquecimiento de datos: obtención de códigos postales y coordenadas
   // -------------------------------------------------------------------------
 
   if (opciones.geocodificar === true || opciones.geocodificador) {
+    // Modo geocodificación completa (flujo compartido con el geocodificador general).
     const geocodificador = opciones.geocodificador ?? await crearGeocodificador({
       territorio: 'ES',
       headless: opciones.headless ?? true,
@@ -970,11 +1103,13 @@ export async function extraerCV(entrada, opciones = {}) {
     informe.resumen.con_reparaciones = new Set(informe.reparados.map(r => r.id).filter(Boolean)).size;
     informe.resumen.con_avisos = new Set(informe.avisos.map(a => a.id).filter(Boolean)).size;
   } else if (opciones.geocodificar === false) {
+    // Modo sin geocodificación externa: solo actualiza contadores del resumen.
     informe.resumen.codigos_postales_obtenidos = entidades.filter(e => e.codigo_postal !== null).length;
     informe.resumen.codigos_postales_no_obtenidos = entidades.filter(e => e.codigo_postal === null).length;
     informe.resumen.coordenadas_obtenidas = entidades.filter(e => e.latitud !== null && e.longitud !== null).length;
     informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
   } else {
+    // Modo por defecto: geocodificación inversa únicamente para obtener códigos postales faltantes.
     const pendientesCp = entidades.filter(e => e.codigo_postal === null);
     if (pendientesCp.length > 0) {
       await completarCodigosPostales(pendientesCp, informe);
@@ -985,6 +1120,8 @@ export async function extraerCV(entrada, opciones = {}) {
     informe.resumen.coordenadas_no_obtenidas = entidades.filter(e => e.latitud === null || e.longitud === null).length;
   }
 
+  // Validación final de criterios obligatorios tras el enriquecimiento;
+  // se recorre en orden inverso para poder eliminar con `splice` sin desplazar índices.
   for (let i = entidades.length - 1; i >= 0; i--) {
     const entidad = entidades[i];
     const faltantes = [
@@ -1027,6 +1164,7 @@ export async function extraerCV(entrada, opciones = {}) {
 // Uso desde consola
 // ---------------------------------------------------------------------------
 
+// Ejecuta la extracción CLI únicamente cuando el módulo se invoca de forma directa.
 if (
   process.argv[1] &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)

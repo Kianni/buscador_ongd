@@ -1,18 +1,32 @@
-// Geolocalización de entidades: Selenium (coordenadas-gps.com) para lat/lon y CP,
-// Las fuentes se pueden sustituir en las pruebas.
+/**
+ * @fileoverview Geocodificador de entidades mediante Selenium (coordenadas-gps.com)
+ * con respaldo HTTP en la API de CartoCiudad para obtener latitud, longitud y código postal.
+ * Las fuentes de búsqueda se pueden inyectar/sustituir en las pruebas.
+ */
 import { Builder, By, until } from 'selenium-webdriver';
 import fs from 'node:fs';
 import { Options, ServiceBuilder } from 'selenium-webdriver/chrome.js';
 
+/** URL del portal web usado mediante Selenium para geocodificación directa e inversa. */
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
+/** Endpoint de geocodificación directa de CartoCiudad (respaldo HTTP). */
 const URL_CARTOCIUDAD_FIND = 'https://www.cartociudad.es/geocoder/api/geocoder/find';
+/** Endpoint de geocodificación inversa de CartoCiudad para resolver código postal. */
 const URL_CARTOCIUDAD_REVERSE = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
 
+/**
+ * Extrae latitud y longitud de una respuesta JSON de CartoCiudad.
+ * Si `lat`/`lng` no son finitos, intenta parsear la geometría WKT `POINT(lon lat)`.
+ *
+ * @param {object} datos - Respuesta JSON del servicio CartoCiudad.
+ * @returns {{ latitud: number|null, longitud: number|null }} Coordenadas extraídas o `null`.
+ */
 function extraerCoordsCartoCiudad(datos) {
   if (!datos || typeof datos !== 'object') return { latitud: null, longitud: null };
   let latitud = Number(datos.lat);
   let longitud = Number(datos.lng);
   if ((!Number.isFinite(latitud) || !Number.isFinite(longitud)) && typeof datos.geom === 'string') {
+    // Expresión regular para extraer coordenadas de formato WKT `POINT(longitud latitud)`.
     const m = /POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)/i.exec(datos.geom);
     if (m) {
       longitud = Number(m[1]);
@@ -22,6 +36,14 @@ function extraerCoordsCartoCiudad(datos) {
   return { latitud, longitud };
 }
 
+/**
+ * Consulta la API HTTP de CartoCiudad intentando progresivamente desde la dirección completa
+ * hasta el municipio como respaldo cuando falla o no está disponible Selenium.
+ *
+ * @param {object} entidad - Entidad normalizada con `direccion` y `en_localidad`.
+ * @param {(lat: number, lon: number) => boolean} validar - Función validadora de rango geográfico.
+ * @returns {Promise<{ consulta: string|null, latitud: number|null, longitud: number|null, codigo_postal: string|null, motivo: string|null, fuente?: string }>} Resultado de la búsqueda.
+ */
 async function buscarCoordenadasCartoCiudad(entidad, validar) {
   const direccion = String(entidad.direccion ?? '').replace(/\s+/g, ' ').trim();
   const municipio = String(entidad.en_localidad?.nombre ?? '').trim();
@@ -59,6 +81,15 @@ async function buscarCoordenadasCartoCiudad(entidad, validar) {
   return { consulta: consultas[0] ?? null, latitud: null, longitud: null, codigo_postal: null, motivo: 'CartoCiudad no devolvió coordenadas válidas.' };
 }
 
+/**
+ * Obtiene el código postal mediante geocodificación inversa en CartoCiudad,
+ * verificando que tenga 5 dígitos y coincida con el prefijo provincial esperado.
+ *
+ * @param {number} latitud - Latitud geográfica.
+ * @param {number} longitud - Longitud geográfica.
+ * @param {string} provinciaCodigo - Código INE provincial esperado (2 dígitos).
+ * @returns {Promise<string|null>} Código postal válido o `null`.
+ */
 async function buscarCodigoPostalCartoCiudad(latitud, longitud, provinciaCodigo) {
   try {
     const res = await fetch(
@@ -76,6 +107,13 @@ async function buscarCodigoPostalCartoCiudad(latitud, longitud, provinciaCodigo)
 }
 
 
+/**
+ * Normaliza un topónimo eliminando tildes (`[\u0300-\u036f]`), texto entre paréntesis
+ * (`\([^)]*\)`), artículos/preposiciones comunes y caracteres no alfanuméricos.
+ *
+ * @param {unknown} texto - Nombre geográfico a normalizar.
+ * @returns {string} Texto normalizado en minúsculas.
+ */
 const normalizar = texto => String(texto ?? '')
   .normalize('NFD')
   .replace(/[\u0300-\u036f]/g, '')
@@ -85,7 +123,14 @@ const normalizar = texto => String(texto ?? '')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-/** Compara dos nombres de municipio, tolerando artículos y paréntesis. */
+/**
+ * Compara dos nombres de municipio tolerando artículos, paréntesis y diferencias
+ * de denominación habituales (como "La Laguna" vs "San Cristóbal de La Laguna").
+ *
+ * @param {string} esperado - Nombre del municipio esperado.
+ * @param {string} obtenido - Nombre del municipio devuelto por un servicio externo.
+ * @returns {boolean} `true` si representan el mismo municipio.
+ */
 export function mismoMunicipio(esperado, obtenido) {
   const claveEsperada = normalizar(esperado);
   const claveObtenida = normalizar(obtenido);
@@ -97,20 +142,46 @@ export function mismoMunicipio(esperado, obtenido) {
   return a.size > 0 && b.size > 0 && a.size === b.size && [...a].every(t => b.has(t));
 }
 
-/** Acepta coordenadas finitas dentro de Canarias. */
+/**
+ * Comprueba que las coordenadas sean finitas y estén dentro del rectángulo geográfico de Canarias.
+ *
+ * @param {number} latitud - Latitud en grados decimales.
+ * @param {number} longitud - Longitud en grados decimales.
+ * @returns {boolean} `true` si están dentro de Canarias.
+ */
 export function coordenadasValidas(latitud, longitud) {
   return Number.isFinite(latitud) && Number.isFinite(longitud) &&
     latitud >= 27.5 && latitud <= 29.5 && longitud >= -18.5 && longitud <= -13;
 }
 
+/**
+ * Comprueba que las coordenadas sean finitas y estén dentro del rango geográfico de España.
+ *
+ * @param {number} latitud - Latitud en grados decimales.
+ * @param {number} longitud - Longitud en grados decimales.
+ * @returns {boolean} `true` si están dentro de España.
+ */
 export const coordenadasValidasEspana = (latitud, longitud) =>
   Number.isFinite(latitud) && Number.isFinite(longitud) &&
   latitud >= 27 && latitud <= 45 && longitud >= -19 && longitud <= 5;
 
+/**
+ * Comprueba de forma segura si existe una ruta en el sistema de archivos.
+ *
+ * @param {string} ruta - Ruta al archivo o ejecutable.
+ * @returns {boolean} `true` si existe y es accesible.
+ */
 function existe(ruta) {
   try { return fs.existsSync(ruta); } catch { return false; }
 }
 
+/**
+ * Inicializa una instancia de Chrome/Chromium con Selenium WebDriver,
+ * bloqueando avisos de geolocalización del navegador y buscando binarios locales si existen.
+ *
+ * @param {boolean} [headless=true] - Si `true`, ejecuta Chrome sin interfaz gráfica.
+ * @returns {Promise<import('selenium-webdriver').WebDriver>} Driver de Selenium listo para usar.
+ */
 async function crearNavegador(headless = true) {
   const opciones = new Options();
   opciones.addArguments(...(headless ? ['--headless=new'] : []), '--disable-dev-shm-usage', '--no-sandbox', '--log-level=3', '--deny-permission-prompts');
@@ -130,6 +201,13 @@ async function crearNavegador(headless = true) {
   return servicio ? constructor.setChromeService(servicio).build() : constructor.build();
 }
 
+/**
+ * Navega a `coordenadas-gps.com` si aún no está cargado, cierra el banner de cookies
+ * en la primera visita, espera a la inicialización del mapa y silencia `window.alert`.
+ *
+ * @param {import('selenium-webdriver').WebDriver} driver - Instancia activa de WebDriver.
+ * @returns {Promise<void>}
+ */
 async function prepararPagina(driver) {
   let urlActual = '';
   try { urlActual = await driver.getCurrentUrl(); } catch {}
@@ -182,13 +260,24 @@ async function prepararPagina(driver) {
   });
 }
 
+/** Localizador XPath insensible a mayúsculas para el botón "Obtener Coordenadas GPS". */
 const BOTON_COORDENADAS = By.xpath(
   "//button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]|" +
   "//input[@type='submit' and contains(translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]",
 );
+/** Localizador CSS para el botón de geocodificación inversa (coordenadas -> dirección). */
 const BOTON_DIRECCION = By.css('button[onclick="codeLatLng(1)"]');
 
-/** Crea un buscador Selenium reutilizable con respaldo HTTP en CartoCiudad. `buscar(entidad)` devuelve coords o null. */
+/**
+ * Crea un buscador Selenium reutilizable con respaldo HTTP en CartoCiudad.
+ * Si Selenium falla por timeout o desconexión, se deshabilita para el resto de la sesión
+ * y las consultas pasan automáticamente a CartoCiudad.
+ *
+ * @param {object} [opciones={}] - Configuración del buscador.
+ * @param {(lat: number, lon: number) => boolean} [opciones.validar=coordenadasValidas] - Validador de coordenadas.
+ * @param {boolean} [opciones.headless=true] - Modo sin cabeza para Chrome.
+ * @returns {Promise<{ buscar: Function, cerrar: Function, buscarCodigoPostal: Function }>} Interfaz del buscador.
+ */
 export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, headless = true } = {}) {
   let driver = null;
   let seleniumDisponible = true;
@@ -290,6 +379,7 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
       document.getElementById('address')?.value ?? '',
       document.getElementById('geocodedAddress')?.textContent ?? '',
     ].join(' '));
+    // Extrae códigos postales de 5 dígitos de la dirección resuelta y filtra por el prefijo provincial.
     const cpCandidatos = [...new Set(texto.match(/\b\d{5}\b/g) ?? [])];
     const provincia = String(provinciaCodigo ?? '');
     return cpCandidatos.find(valor => !provincia || valor.slice(0, 2) === provincia) ?? null;
@@ -307,6 +397,7 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
             const res = await buscarUnaVez(entidad);
             if (res?.latitud != null && res?.longitud != null) return res;
           } catch (error) {
+            // Si el error indica caída o timeout de la sesión de navegador, desactiva Selenium y pasa a CartoCiudad.
             if (/Wait timed out|invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
               seleniumDisponible = false;
               try { await driver.quit(); } catch {}
@@ -341,7 +432,16 @@ export async function crearBuscadorCoordenadas({ validar = coordenadasValidas, h
 }
 
 /**
- * Crea el geocodificador. Cada entidad se consulta en Selenium en esta ejecución.
+ * Crea el geocodificador principal para entidades.
+ * Combina la búsqueda de coordenadas y la resolución inversa de código postal,
+ * permitiendo inyectar funciones simuladas para pruebas unitarias.
+ *
+ * @param {object} [opciones={}] - Opciones de configuración.
+ * @param {Function|null} [opciones.buscarCoordenadas=null] - Función personalizada de búsqueda de coordenadas.
+ * @param {Function|null} [opciones.buscarCodigoPostal=null] - Función personalizada de búsqueda de CP.
+ * @param {string} [opciones.territorio='CAN'] - Territorio ('CAN' usa límites de Canarias; otro valor usa España).
+ * @param {boolean} [opciones.headless=true] - Ejecuta Selenium en modo headless.
+ * @returns {Promise<{ geocodificar: (entidad: object) => Promise<object>, cerrar: () => Promise<void> }>} Geocodificador con métodos `geocodificar` y `cerrar`.
  */
 export async function crearGeocodificador({
   buscarCoordenadas = null,

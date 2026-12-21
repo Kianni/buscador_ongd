@@ -1,8 +1,13 @@
-// Lógica de dominio de la API de Búsqueda.
-// Dos operaciones completamente independientes:
-//   1. ejecutarBusqueda: búsqueda por filtros SIN devolver latitud/longitud.
-//   2. ejecutarMapa: consulta de TODOS los registros geolocalizados SIN filtros, solo con campos de etiqueta.
+/**
+ * Lógica de dominio de la API de Búsqueda.
+ *
+ * Implementa dos operaciones completamente independientes:
+ * 1. `ejecutarBusqueda`: búsqueda paginada y filtrada que NUNCA expone `latitud` ni `longitud`.
+ * 2. `ejecutarMapa`: consulta de todos los registros geolocalizados SIN filtros,
+ *    proyectados únicamente con los 8 campos necesarios para pintar marcadores y popups.
+ */
 
+/** Valores permitidos para el filtro de ámbito de actuación (`tipo` / `ambito`). */
 export const AMBITOS = Object.freeze([
   'MAYORES',
   'DISCAPACIDAD',
@@ -18,14 +23,25 @@ export const AMBITOS = Object.freeze([
   'CULTURA_Y_DESARROLLO_COMUNITARIO',
 ]);
 
+/** Fuentes regionales válidas para el parámetro `fuente`. */
 export const FUENTES = Object.freeze(['CAN', 'CAT', 'CV']);
+/** Límite mínimo de resultados por página. */
 export const LIMITE_MIN = 1;
+/** Límite máximo de resultados por página. */
 export const LIMITE_MAX = 500;
 
 const CONJUNTO_AMBITOS = new Set(AMBITOS);
 const CONJUNTO_FUENTES = new Set(FUENTES);
 
+/**
+ * Error de validación lanzado cuando algún parámetro de consulta (`query string`) es inválido.
+ * Se traduce a HTTP 400 (`PARAMETRO_NO_VALIDO`) en el servidor.
+ */
 export class ErrorParametro extends Error {
+  /**
+   * @param {string} mensaje Descripción legible del problema.
+   * @param {object} [detalles] Información estructurada sobre el parámetro rechazado.
+   */
   constructor(mensaje, detalles) {
     super(mensaje);
     this.name = 'ErrorParametro';
@@ -43,14 +59,22 @@ export function normalizarTexto(valor) {
     .trim();
 }
 
+/** Comprueba si una cadena corresponde a un código INE de provincia (2 dígitos). */
 export function esCodigoProvincia(valor) {
   return /^\d{2}$/.test(valor);
 }
 
+/** Comprueba si una cadena corresponde a un código INE de municipio/localidad (5 dígitos). */
 export function esCodigoLocalidad(valor) {
   return /^\d{5}$/.test(valor);
 }
 
+/**
+ * Verifica que un registro disponga de coordenadas numéricas finitas dentro de los límites WGS84.
+ *
+ * @param {object} registro Registro procedente de Supabase, memoria o archivo local.
+ * @returns {boolean} `true` si posee latitud y longitud válidas.
+ */
 export function tieneCoordenadasValidas(registro) {
   if (!registro || registro.latitud === null || registro.latitud === undefined || registro.longitud === null || registro.longitud === undefined) {
     return false;
@@ -60,6 +84,14 @@ export function tieneCoordenadasValidas(registro) {
   return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
 }
 
+/**
+ * Extrae y unifica la estructura de `localidad` y `provincia` independientemente de si
+ * el registro proviene del formato PostgREST (`localidad.provincia`) o del formato interno
+ * del almacén (`en_localidad.en_provincia`).
+ *
+ * @param {object} registro Registro de entidad en cualquiera de los dos formatos.
+ * @returns {{localidad: {codigo: string|null, nombre: string|null}, provincia: {codigo: string|null, nombre: string|null}}}
+ */
 function extraerLocalidadYProvincia(registro) {
   const locRaw = registro?.localidad ?? registro?.en_localidad ?? null;
   const provRaw =
@@ -79,6 +111,13 @@ function extraerLocalidadYProvincia(registro) {
   };
 }
 
+/**
+ * Obtiene el código de fuente (`CAN`, `CAT`, `CV`) a partir del campo explícito o del
+ * prefijo de `cod_entidad`.
+ *
+ * @param {object} registro Registro de entidad.
+ * @returns {string|null} Identificador de fuente o `null` si no es reconocible.
+ */
 function inferirFuente(registro) {
   if (registro?.fuente) return registro.fuente;
   const prefijo = String(registro?.cod_entidad ?? '').split(':')[0];
@@ -130,6 +169,13 @@ export function proyectarPuntoMapa(registro) {
   };
 }
 
+/**
+ * Lee y recorta un parámetro de `URLSearchParams`; devuelve `null` si falta o está vacío.
+ *
+ * @param {URLSearchParams} searchParams Parámetros de la URL.
+ * @param {string} clave Nombre del parámetro.
+ * @returns {string|null} Valor recortado o `null`.
+ */
 function obtenerParametro(searchParams, clave) {
   const valor = searchParams.get(clave);
   if (valor === null) return null;
