@@ -54,6 +54,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /health."
                 }
               }
             }
@@ -64,6 +68,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -94,6 +102,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /openapi.json."
                 }
               }
             }
@@ -104,6 +116,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -134,6 +150,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /docs."
                 }
               }
             }
@@ -337,6 +357,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -408,6 +432,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /api/busqueda/filtros."
                 }
               }
             }
@@ -418,6 +446,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -428,6 +460,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
                 }
               }
             }
@@ -490,6 +526,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /api/mapa."
                 }
               }
             }
@@ -500,6 +540,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -510,6 +554,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
                 }
               }
             }
@@ -833,6 +881,14 @@
           "error": {
             "type": "string",
             "description": "Código estable de error.",
+            "enum": [
+              "PARAMETRO_NO_VALIDO",
+              "METODO_NO_PERMITIDO",
+              "CLAVE_NO_VALIDA",
+              "SIN_CONEXION",
+              "ERROR_ALMACEN",
+              "ERROR_INTERNO"
+            ],
             "example": "PARAMETRO_NO_VALIDO"
           },
           "mensaje": {

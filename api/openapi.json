@@ -39,6 +39,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /health."
                 }
               }
             }
@@ -49,6 +53,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -78,6 +86,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /openapi.json."
                 }
               }
             }
@@ -88,6 +100,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -152,6 +168,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /api/fuentes."
                 }
               }
             }
@@ -162,6 +182,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -206,6 +230,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /api/almacen/estado."
                 }
               }
             }
@@ -216,6 +244,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
                 }
               }
             }
@@ -258,6 +290,93 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RespuestaCarga"
+                },
+                "example": {
+                  "resultados": [
+                    {
+                      "fuente": "CV",
+                      "nombre": "Comunitat Valenciana",
+                      "estado": "cargada",
+                      "mensaje": "1 entidades cargadas. Los TXT se han guardado en output.",
+                      "resumen": {
+                        "leidos": 1,
+                        "cargados": 1,
+                        "rechazados": 0,
+                        "duplicados": 0,
+                        "con_reparaciones": 0,
+                        "con_avisos": 0,
+                        "por_categoria": {}
+                      },
+                      "subida": {
+                        "entidades": 1,
+                        "localidades": 1,
+                        "provincias": 1
+                      },
+                      "informe": {
+                        "fuente": "Comunitat Valenciana",
+                        "resumen": {
+                          "leidos": 1,
+                          "cargados": 1,
+                          "rechazados": 0,
+                          "duplicados": 0,
+                          "con_reparaciones": 0,
+                          "con_avisos": 0,
+                          "por_categoria": {}
+                        },
+                        "rechazados": [],
+                        "duplicados": [],
+                        "posibles_duplicados": [],
+                        "reparados": [],
+                        "avisos": [],
+                        "geolocalizacion": []
+                      },
+                      "entrega": {
+                        "datosTxt": "cod_entidad\tnombre\tambito\tdireccion\tcodigo_postal\tlocalidad\tprovincia\tdescripcion\tcontacto\turl\tlongitud\tlatitud\nCV:1491\tAccem - V.T. colect. desfavorecidos Cuenca\tINCLUSION_SOCIAL\tC/ Cuenca, nº 89, planta 1ª pta. 2\t46007\tValència\tValència/Valencia\tVIVIENDAS TUTELADAS\t963496977, agomezc@accem.es\thttps://www.accem.es\t-0.389809\t39.462275",
+                        "informeTxt": "=== INFORME DE CARGA: Comunitat Valenciana ===\nLeídos: 1 | Cargados: 1 | Rechazados: 0 | Duplicados: 0"
+                      },
+                      "entidades": [
+                        {
+                          "cod_entidad": "CV:1491",
+                          "nombre": "Accem - V.T. colect. desfavorecidos Cuenca",
+                          "ambito": "INCLUSION_SOCIAL",
+                          "direccion": "C/ Cuenca, nº 89, planta 1ª pta. 2",
+                          "codigo_postal": "46007",
+                          "longitud": -0.389809,
+                          "latitud": 39.462275,
+                          "descripcion": "VIVIENDAS TUTELADAS",
+                          "contacto": "963496977, agomezc@accem.es",
+                          "url": "https://www.accem.es",
+                          "en_localidad": {
+                            "codigo": "46250",
+                            "nombre": "València",
+                            "en_provincia": {
+                              "codigo": "46",
+                              "nombre": "València/Valencia"
+                            }
+                          }
+                        }
+                      ],
+                      "archivos": {
+                        "datos": "/ruta/data/output/entrega/Datos_CV.txt",
+                        "informe": "/ruta/data/output/entrega/Informe_CV.txt"
+                      }
+                    }
+                  ],
+                  "estado": {
+                    "almacen": "memoria",
+                    "fuentes": [
+                      {
+                        "fuente": "CV",
+                        "cargada_en": "2026-05-01T10:00:00.000Z",
+                        "cargados": 1
+                      }
+                    ],
+                    "totales": {
+                      "entidades": 1,
+                      "localidades": 1,
+                      "provincias": 1
+                    }
+                  }
                 }
               }
             }
@@ -282,6 +401,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método GET no está permitido en /api/carga."
                 }
               }
             }
@@ -292,6 +415,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
                 }
               }
             }
@@ -302,6 +429,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -377,6 +508,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método GET no está permitido en /api/almacen."
                 }
               }
             }
@@ -387,6 +522,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "SIN_CONEXION",
+                  "mensaje": "No se pudo conectar con Supabase: fetch failed"
                 }
               }
             }
@@ -1001,6 +1140,17 @@
           "error": {
             "type": "string",
             "description": "Código estable de error.",
+            "enum": [
+              "PETICION_NO_VALIDA",
+              "CONFIRMACION_REQUERIDA",
+              "METODO_NO_PERMITIDO",
+              "FUENTE_YA_CARGADA",
+              "ESQUEMA_NO_INSTALADO",
+              "CLAVE_NO_VALIDA",
+              "SIN_CONEXION",
+              "ERROR_ALMACEN",
+              "ERROR_INTERNO"
+            ],
             "example": "PETICION_NO_VALIDA"
           },
           "mensaje": {

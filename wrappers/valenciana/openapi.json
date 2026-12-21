@@ -40,6 +40,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /health."
                 }
               }
             }
@@ -50,6 +54,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -79,6 +87,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /openapi.json."
                 }
               }
             }
@@ -89,6 +101,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -461,6 +477,9 @@
         "properties": {
           "estado": {
             "type": "string",
+            "enum": [
+              "ok"
+            ],
             "example": "ok"
           },
           "servicio": {
@@ -495,7 +514,6 @@
               "CONTENIDO_VACIO",
               "FORMATO_INVALIDO",
               "ESTRUCTURA_INVALIDA",
-              "NO_ENCONTRADO",
               "METODO_NO_PERMITIDO",
               "PAYLOAD_DEMASIADO_GRANDE",
               "CONTENT_TYPE_NO_VALIDO",

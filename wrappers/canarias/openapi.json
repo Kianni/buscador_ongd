@@ -40,6 +40,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /health."
                 }
               }
             }
@@ -50,6 +54,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -79,6 +87,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "METODO_NO_PERMITIDO",
+                  "mensaje": "El método POST no está permitido en /openapi.json."
                 }
               }
             }
@@ -89,6 +101,10 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorRespuesta"
+                },
+                "example": {
+                  "error": "ERROR_INTERNO",
+                  "mensaje": "Error interno del servidor."
                 }
               }
             }
@@ -179,7 +195,7 @@
                 "example": {
                   "fuente": "CAN",
                   "formato_entrada": "JSON",
-                  "total": 1,
+                  "total": 2,
                   "registros": [
                     {
                       "nif": "R3500084C",
@@ -200,6 +216,28 @@
                       "pagina_web": "www.sjdlaspalmas.es",
                       "area_id": "03",
                       "area_nombre": "Discapacidad",
+                      "subarea_id": "_U",
+                      "subarea_nombre": "_U"
+                    },
+                    {
+                      "nif": "G35048206",
+                      "denominacion": "Asoc Sociocultural Raiz Del Pueblo",
+                      "numero_registro": "ERE2000CA00003",
+                      "direccion_tipo_via": "Calle",
+                      "direccion_nombre_via": "Francisco Fuentes",
+                      "direccion_numero": "11",
+                      "direccion_complemento": " 11",
+                      "direccion_provincia_id": "_U",
+                      "direccion_provincia_nombre": "_U",
+                      "direccion_municipio_id": "35120",
+                      "direccion_municipio_nombre": "Oliva La",
+                      "direccion_isla_id": "FU",
+                      "direccion_isla_nombre": "Fuerteventura",
+                      "telefono_1": "(34)928868015",
+                      "telefono_2": "_U",
+                      "pagina_web": "www. raizdelpueblo.org",
+                      "area_id": "08",
+                      "area_nombre": "Varios",
                       "subarea_id": "_U",
                       "subarea_nombre": "_U"
                     }
@@ -478,6 +516,15 @@
           "error": {
             "type": "string",
             "description": "Código estable de error.",
+            "enum": [
+              "CONTENIDO_VACIO",
+              "FORMATO_INVALIDO",
+              "ESTRUCTURA_INVALIDA",
+              "METODO_NO_PERMITIDO",
+              "PAYLOAD_DEMASIADO_GRANDE",
+              "CONTENT_TYPE_NO_VALIDO",
+              "ERROR_INTERNO"
+            ],
             "example": "ESTRUCTURA_INVALIDA"
           },
           "mensaje": {
