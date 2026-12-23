@@ -6,7 +6,7 @@
  * Responsabilidades principales:
  * - Limpieza y normalización de textos, direcciones, teléfonos, correos y URLs.
  * - Resolución de municipios y provincias mediante el CSV oficial del INE/Idescat.
- * - Geocodificación directa e inversa (Selenium sobre coordenadas-gps.com con respaldo HTTP en CartoCiudad).
+ * - Geocodificación directa e inversa (Selenium sobre coordenadas-gps.com).
  * - Clasificación automática del ámbito de actuación mediante proveedores de IA.
  * - Generación del listado de entidades en el esquema común y de un informe detallado de calidad.
  */
@@ -331,82 +331,6 @@ function variantesMunicipio(texto) {
 
 /** URL del servicio web utilizado por Selenium para geocodificación directa e inversa. */
 const URL_COORDENADAS_GPS = 'https://www.coordenadas-gps.com/';
-/** Endpoint de geocodificación directa de la API REST de CartoCiudad (IGN). */
-const URL_CARTOCIUDAD_FIND = 'https://www.cartociudad.es/geocoder/api/geocoder/find';
-/** Endpoint de geocodificación inversa de la API REST de CartoCiudad (IGN). */
-const URL_CARTOCIUDAD_REVERSE = 'https://www.cartociudad.es/geocoder/api/geocoder/reverseGeocode';
-
-/**
- * Consulta las coordenadas geográficas mediante la API HTTP de CartoCiudad,
- * probando progresivamente desde la dirección completa hasta solo municipio y provincia.
- *
- * @param {string|null} direccion - Dirección postal normalizada.
- * @param {string|null} codigoPostal - Código postal de 5 dígitos.
- * @param {string|null} municipio - Nombre oficial del municipio.
- * @param {string|null} provincia - Nombre oficial de la provincia.
- * @returns {Promise<{latitud: number, longitud: number, fuente: 'cartociudad'}|null>}
- * Coordenadas válidas dentro de España o `null` si no hubo resultado.
- */
-async function obtenerCoordenadasCartoCiudad(direccion, codigoPostal, municipio, provincia) {
-  const direccionSimple = String(direccion ?? '').split(',')[0].trim();
-  // Orden de especificidad decreciente para maximizar aciertos si falla el portal o el CP
-  const consultas = [...new Set([
-    [direccion, codigoPostal, municipio, provincia, 'España'].filter(Boolean).join(', '),
-    [direccionSimple, municipio, provincia, 'España'].filter(Boolean).join(', '),
-    [municipio, provincia, 'España'].filter(Boolean).join(', ')
-  ].filter(Boolean))];
-
-  for (const consulta of consultas) {
-    try {
-      const res = await fetch(`${URL_CARTOCIUDAD_FIND}?q=${encodeURIComponent(consulta)}`, {
-        signal: AbortSignal.timeout(8000)
-      });
-      if (!res.ok) continue;
-      const datos = await res.json();
-      let latitud = Number(datos?.lat);
-      let longitud = Number(datos?.lng);
-      // Si la respuesta no trae lat/lng directos, intenta extraerlos de la geometría WKT: POINT(lon lat)
-      if ((!Number.isFinite(latitud) || !Number.isFinite(longitud)) && typeof datos?.geom === 'string') {
-        const m = /POINT\s*\(\s*([-+]?\d+(?:\.\d+)?)\s+([-+]?\d+(?:\.\d+)?)\s*\)/i.exec(datos.geom);
-        if (m) {
-          longitud = Number(m[1]);
-          latitud = Number(m[2]);
-        }
-      }
-      if (coordenadasValidas(latitud, longitud)) {
-        return { latitud, longitud, fuente: 'cartociudad' };
-      }
-    } catch {
-      // Siguiente alternativa
-    }
-  }
-  return null;
-}
-
-/**
- * Obtiene el código postal a partir de unas coordenadas usando geocodificación inversa
- * en CartoCiudad y verifica que pertenezca a la provincia esperada.
- *
- * @param {number} latitud - Latitud en grados decimales.
- * @param {number} longitud - Longitud en grados decimales.
- * @param {string|number} codigoProvincia - Código de provincia de 2 dígitos esperado.
- * @returns {Promise<string|null>} Código postal de 5 dígitos validado, o `null` si no coincide o falla.
- */
-async function obtenerCodigoPostalCartoCiudad(latitud, longitud, codigoProvincia) {
-  try {
-    const res = await fetch(
-      `${URL_CARTOCIUDAD_REVERSE}?lon=${encodeURIComponent(longitud)}&lat=${encodeURIComponent(latitud)}`,
-      { signal: AbortSignal.timeout(8000) }
-    );
-    if (!res.ok) return null;
-    const datos = await res.json();
-    const cp = String(datos?.postalCode ?? '').trim();
-    const provincia = String(codigoProvincia ?? '');
-    return /^\d{5}$/.test(cp) && (!provincia || cp.slice(0, 2) === provincia) ? cp : null;
-  } catch {
-    return null;
-  }
-}
 
 /**
  * Comprueba que un par de coordenadas sea numérico finito y se encuentre dentro
@@ -461,8 +385,7 @@ async function asegurarPaginaCoordenadasLista(driver) {
   if (urlActual.startsWith(URL_COORDENADAS_GPS)) {
     const yaLista = await driver.executeScript(() =>
       Boolean(document.getElementById('address')) &&
-      typeof window.gl_map === 'object' &&
-      window.gl_map !== null &&
+      Boolean(document.querySelector('#map_canvas canvas.maplibregl-canvas')) &&
       !document.querySelector('.fc-consent-root')
     );
     if (yaLista) return;
@@ -488,27 +411,15 @@ async function asegurarPaginaCoordenadasLista(driver) {
     console.log('[GEOCODIFICACIÓN] No apareció el aviso «Consentir» (consentimiento ya guardado).');
   }
 
-  // Desplaza la vista al mapa/formulario para activar la inicialización diferida (gl_map).
+  // Desplaza la vista al mapa para activar la carga diferida de MapLibre GL (sin sacar #map_canvas del viewport).
   await driver.wait(until.elementLocated(By.id('address')), 15000);
   await driver.executeScript(() => {
     document.getElementById('map_canvas')?.scrollIntoView({ block: 'center' });
-    document.getElementById('address')?.scrollIntoView({ block: 'center' });
   });
 
   await driver.wait(
-    async () => driver.executeScript(() => {
-      if (typeof window.gl_map === 'object' && window.gl_map !== null) return true;
-      // Fuerza la inicialización si el script del sitio aún no la disparó por scroll
-      if (typeof window.initializeMap === 'function' && !window.mapLoaded) {
-        try {
-          window.appeared = 1;
-          if (window.geoloc === 0) window.geoloc = 2;
-          window.initializeMap();
-        } catch {}
-      }
-      return typeof window.gl_map === 'object' && window.gl_map !== null;
-    }),
-    10000
+    until.elementLocated(By.css('#map_canvas canvas.maplibregl-canvas')),
+    15000
   );
 
   // Evita que alert("Error de geolocalización.") bloquee Selenium si una dirección no tiene resultados.
@@ -582,7 +493,10 @@ async function obtenerCoordenadas(
       until.elementLocated(By.xpath("//button[contains(translate(normalize-space(.), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]|//input[@type='submit' and contains(translate(@value, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz'), 'obtener coordenadas gps')]")),
       15000
     );
-    await boton.click();
+    await driver.executeScript(
+      'arguments[0].scrollIntoView({ block: "center" }); arguments[0].click();',
+      boton
+    );
 
     try {
       await driver.wait(async () => {
@@ -614,7 +528,7 @@ async function obtenerCoordenadas(
     return { latitud: lat, longitud: lon };
 
   } catch (error) {
-    // Si la sesión de Chrome cayó, relanza el error para que el llamador cierre el driver y pase a CartoCiudad
+    // Si la sesión de Chrome cayó, relanza el error para que el llamador reinicie el driver
     if (/invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
       throw error;
     }
@@ -644,9 +558,8 @@ async function crearNavegadorSelenium(headless = true) {
 }
 
 /**
- * Completa `latitud` y `longitud` de las entidades pendientes intentando primero con Selenium
- * y recurriendo a la API HTTP de CartoCiudad como respaldo si Selenium falla o no devuelve resultado.
- * Registra cada reparación o aviso en `informe`.
+ * Completa `latitud` y `longitud` de las entidades pendientes mediante Selenium
+ * sobre `coordenadas-gps.com` y registra cada reparación o aviso en `informe`.
  *
  * @param {Array<Object>} entidades - Entidades que carecen de latitud o longitud.
  * @param {Object} informe - Objeto acumulador de resumen, reparaciones y avisos.
@@ -665,39 +578,26 @@ async function completarCoordenadas(entidades, informe, headless = true) {
     return;
   }
 
-  let seleniumDisponible = true;
-
   async function trabajador() {
     while (indice < entidades.length) {
       const entidad = entidades[indice++];
 
-      // El XML no proporciona coordenadas; se buscan con Selenium y respaldo HTTP en CartoCiudad.
+      // El XML no proporciona coordenadas; se buscan en la web con Selenium.
       let resultado = null;
-      if (seleniumDisponible && driver) {
-        try {
-          resultado = await obtenerCoordenadas(
-            driver,
-            entidad.direccion,
-            entidad.codigo_postal,
-            entidad.en_localidad?.nombre,
-            entidad.en_localidad?.en_provincia?.nombre
-          );
-          // Si Selenium devuelve null, se desactiva para el resto del lote y se cede al respaldo HTTP
-          if (!resultado) {
-            seleniumDisponible = false;
-            try { await driver.quit(); } catch {}
-            driver = null;
-          }
-        } catch (error) {
-          console.error(`[GEOCODIFICACIÓN] Selenium no disponible; se usa respaldo HTTP CartoCiudad: ${error.message}`);
-          seleniumDisponible = false;
-          try { await driver.quit(); } catch {}
-          driver = null;
-        }
-      }
-
-      if (!resultado) {
-        resultado = await obtenerCoordenadasCartoCiudad(
+      try {
+        resultado = await obtenerCoordenadas(
+          driver,
+          entidad.direccion,
+          entidad.codigo_postal,
+          entidad.en_localidad?.nombre,
+          entidad.en_localidad?.en_provincia?.nombre
+        );
+      } catch (error) {
+        console.error(`[GEOCODIFICACIÓN] Chrome perdió la sesión; se reinicia y reintenta: ${error.message}`);
+        try { await driver.quit(); } catch {}
+        driver = await crearNavegadorSelenium(headless);
+        resultado = await obtenerCoordenadas(
+          driver,
           entidad.direccion,
           entidad.codigo_postal,
           entidad.en_localidad?.nombre,
@@ -716,9 +616,7 @@ async function completarCoordenadas(entidades, informe, headless = true) {
           categoria: 'faltante',
           antes: null,
           despues: `${resultado.latitud}, ${resultado.longitud}`,
-          motivo: resultado.fuente === 'cartociudad'
-            ? 'El XML no incluye coordenadas; obtenidas mediante geocodificación HTTP (CartoCiudad).'
-            : 'El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com).'
+          motivo: 'El XML no incluye coordenadas; obtenidas mediante geocodificación con Selenium (coordenadas-gps.com).'
         });
       } else {
         // Si no se encuentra, las coordenadas siguen siendo null.
@@ -736,17 +634,12 @@ async function completarCoordenadas(entidades, informe, headless = true) {
     }
   }
 
-  try {
-    driver = await crearNavegadorSelenium(headless);
-  } catch {
-    seleniumDisponible = false;
-    driver = null;
-  }
+  driver = await crearNavegadorSelenium(headless);
   try {
     // Una sola sesión y consultas secuenciales para reutilizar el navegador.
     await trabajador();
   } finally {
-    if (driver) await driver.quit().catch(() => {});
+    if (driver) await driver.quit();
   }
 
   informe.resumen.coordenadas_obtenidas = obtenidas;
@@ -787,7 +680,7 @@ async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProv
 
   // Botón específico de geocodificación inversa (lat/lon -> dirección) en coordenadas-gps.com
   const boton = await driver.wait(
-    until.elementLocated(By.css('button[onclick="codeLatLng(1)"]')),
+    until.elementLocated(By.xpath("//button[contains(normalize-space(.), 'Obtener Dirección')]")),
     10000
   );
   await driver.executeScript(
@@ -797,12 +690,13 @@ async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProv
 
   await driver.wait(async () => {
     const estado = await driver.executeScript(() => ({
-      addr: document.getElementById('address')?.value ?? '',
-      geo: document.getElementById('geocodedAddress')?.textContent ?? '',
+      addr: document.getElementById('address')?.value?.trim() ?? '',
+      geo: document.getElementById('geocodedAddress')?.textContent?.trim() ?? '',
       err: window.__geoAlert
     }));
-    return Boolean(estado.err) || estado.addr.trim() !== '' || estado.geo.trim() !== '';
-  }, 8000).catch(() => false);
+    const addrLista = estado.addr !== '' && !/^buscando/i.test(estado.addr);
+    return Boolean(estado.err) || addrLista || estado.geo !== '';
+  }, 10000).catch(() => false);
 
   const texto = await driver.executeScript(() =>
     [
@@ -818,7 +712,7 @@ async function obtenerCodigoPostalSelenium(driver, latitud, longitud, codigoProv
 
 /**
  * Intenta recuperar el código postal de entidades que ya disponen de coordenadas válidas
- * pero tienen un CP ausente o incompatible con su provincia, usando Selenium y CartoCiudad.
+ * pero tienen un CP ausente o incompatible con su provincia, usando geocodificación inversa con Selenium.
  *
  * @param {Array<Object>} entidades - Lista completa de entidades extraídas.
  * @param {Object} informe - Objeto acumulador de resumen, reparaciones y avisos.
@@ -833,34 +727,24 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
   );
   if (!pendientes.length) return;
 
-  console.log(`\nIntentando recuperar CP para ${pendientes.length} entidad(es) con CP ausente o incompatible...`);
-  let seleniumDisponible = true;
-  let driver = null;
-  try {
-    driver = await crearNavegadorSelenium(headless);
-  } catch {
-    seleniumDisponible = false;
-  }
+  console.log(`\nIntentando recuperar CP con Selenium para ${pendientes.length} entidad(es) con CP ausente o incompatible...`);
+  let driver = await crearNavegadorSelenium(headless);
 
   try {
     for (const entidad of pendientes) {
       const id = entidad.cod_entidad.replace(/^CAT:/, '');
       const provincia = entidad.en_localidad?.en_provincia?.codigo ?? '';
       try {
-        let cpFinal = null;
-        let fuenteCp = 'selenium';
-        if (seleniumDisponible && driver) {
-          try {
-            cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
-          } catch {
-            seleniumDisponible = false;
-            try { await driver.quit(); } catch {}
-            driver = null;
+        let cpFinal;
+        try {
+          cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
+        } catch (error) {
+          if (!/invalid session id|session deleted|not connected to devtools|disconnected/i.test(error.message)) {
+            throw error;
           }
-        }
-        if (!cpFinal) {
-          cpFinal = await obtenerCodigoPostalCartoCiudad(entidad.latitud, entidad.longitud, provincia);
-          fuenteCp = 'cartociudad';
+          try { await driver.quit(); } catch {}
+          driver = await crearNavegadorSelenium(headless);
+          cpFinal = await obtenerCodigoPostalSelenium(driver, entidad.latitud, entidad.longitud, provincia);
         }
 
         if (!cpFinal) {
@@ -868,7 +752,7 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
             id: entidad.cod_entidad,
             campo: 'codigo_postal',
             categoria: 'servicio_externo',
-            mensaje: 'La búsqueda inversa no devolvió un CP verificable para la provincia esperada.'
+            mensaje: 'La búsqueda inversa con Selenium no devolvió un CP verificable para la provincia esperada.'
           });
           continue;
         }
@@ -880,16 +764,14 @@ async function completarCodigosPostalesDesdeCoordenadas(entidades, informe, head
           categoria: 'faltante',
           antes: null,
           despues: cpFinal,
-          motivo: fuenteCp === 'cartociudad'
-            ? 'Recuperado mediante geocodificación inversa HTTP (CartoCiudad) a partir de las coordenadas; provincia verificada.'
-            : 'Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada.'
+          motivo: 'Recuperado mediante Selenium en coordenadas-gps.com a partir de las coordenadas; provincia verificada.'
         });
       } catch (error) {
         informe.avisos.push({
           id: entidad.cod_entidad,
           campo: 'codigo_postal',
           categoria: 'servicio_externo',
-          mensaje: `No se pudo recuperar el CP: ${error.message}`
+          mensaje: `No se pudo recuperar el CP con Selenium: ${error.message}`
         });
       }
     }
@@ -1235,7 +1117,7 @@ const RUTA_CSV_MUNICIPIOS = path.join(
 /**
  * Función principal del extractor de Cataluña.
  * Parsea el XML de entrada (o recibe un array de registros ya parseado), valida y normaliza
- * cada entidad al formato común, enriquece coordenadas/CP (Selenium + CartoCiudad) y ámbito (IA),
+ * cada entidad al formato común, enriquece coordenadas/CP (Selenium) y ámbito (IA),
  * filtra las entidades que sigan incompletas y genera el informe de calidad.
  *
  * @param {string|Array<Object>} entrada - Contenido XML en texto o lista de objetos `<entitat>`.
